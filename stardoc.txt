@@ -195,8 +195,8 @@ Step 2
 
       -stackalign       16 byte aligns the stack when calling user-defíned
                         callbacks. Mac OS X (x86) and all x64 architectures
-                        need this.
-      -nostackalign     No stack alignment (default).
+                        need this (default with -x64).
+      -nostackalign     No stack alignment (default with -x86).
 
       -hog              Enable Hog mode.  This inlines the fetch-decode-
                         execute loop, resulting in a decent speed increase,
