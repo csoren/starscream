@@ -1,5 +1,5 @@
 #!/bin/sh
-VERSION="0.26c"
+VERSION="0.27"
 FILES="cpudebug.c cpudebug.h star.c starcpu.h stardoc.txt"
 
 gnutar cvjf starscream-$VERSION.tar.bz2 $FILES
