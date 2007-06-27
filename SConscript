@@ -1,10 +1,18 @@
+# Semi intelligent scons build script.
+#
+# To use:
+#   star = SConscript("path/to/starscream/SConscript", "env")
+#
+# where "env" is a variable containing your target environment.
+# "star" will contain a list of files to add to your build output. If the
+# list is empty, the target platform is not x86 or x64.
+
 hostenv = Environment()
 star = hostenv.Program("starscream", "star.c")
 
 Srcs = []
 
 Import("env")
-
 conf = Configure(env)
 
 x86 = conf.TryCompile("""int main(){

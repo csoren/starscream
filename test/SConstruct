@@ -1,8 +1,6 @@
 env = Environment()
 env = env.Clone(tools = ["nasm"])
 
-Export("env")
-
-starscream = SConscript("../SConscript")
+starscream = SConscript("../SConscript", "env")
 
 env.Program("test", ["test1.c"] + starscream)
