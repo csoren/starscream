@@ -1,5 +1,5 @@
 -----------------------------------------------------------------------------
-Starscream 680x0 emulation library                              version 0.27a
+Starscream 680x0 emulation library                               version 0.27
 Copyright 1997, 1998, 1999 Neill Corlett
 Modified by Stéphane Dallongeville and Carsten Sørensen
 -----------------------------------------------------------------------------
@@ -83,7 +83,7 @@ its documentation or in the program itself:
 1.  What's New
 -----------------------------------------------------------------------------
 
-Version 0.27a:
+Version 0.27:
 *  x64/EM64T support added.
 *  -stackalign option added.
 *  STARSCREAM_PROGRAMREGION offset member type changed from unsigned to
