@@ -154,7 +154,7 @@ static int08 opsize[1024]={
 
    eacalc[mode]();
 
-   mode   is the EA mode << 3 + register number
+   mode	  is the EA mode << 3 + register number
 
    The function sets addr so you can use m68read and m68write.
 
@@ -164,15 +164,15 @@ static int08 opsize[1024]={
 */
 
 /* These are the jump tables for EA calculation.
-   drd     = data reg direct                         Dn
-   ard     = address reg direct                      An
-   ari     = address reg indirect                   (An)
-   ari_inc = address reg indirect, postincrement    (An)+
-   ari_dec = address reg indirect, predecrement    -(An)
-   ari_dis = address reg indirect, displacement     (d16,An)
-   ari_ind = address reg indirect, index            (d8,An,Xn)
-   pci_dis = prog. counter indirect, displacement   (d16,PC)
-   pci_ind = prog. counter indirect, index          (d8,PC,Xn)
+   drd	   = data reg direct						 Dn
+   ard	   = address reg direct						 An
+   ari	   = address reg indirect					(An)
+   ari_inc = address reg indirect, postincrement	(An)+
+   ari_dec = address reg indirect, predecrement	   -(An)
+   ari_dis = address reg indirect, displacement		(d16,An)
+   ari_ind = address reg indirect, index			(d8,An,Xn)
+   pci_dis = prog. counter indirect, displacement	(d16,PC)
+   pci_ind = prog. counter indirect, index			(d8,PC,Xn)
 */
 
 #define eacalc_drd(n,r) static void n(void){sprintf(eabuffer,"d%d",r);}
@@ -253,9 +253,9 @@ eacalc_ari_ind(ea_6_6,6)
 eacalc_ari_ind(ea_6_7,7)
 
 /* These are the "special" addressing modes:
-   abshort    absolute short address
-   abslong    absolute long address
-   immdata    immediate data
+   abshort	  absolute short address
+   abslong	  absolute long address
+   immdata	  immediate data
 */
 
 static void eacalcspecial_abshort(void){
@@ -338,22 +338,22 @@ static void m68_bitopdn_x(void){
 		sprintf(eabuffer,"%c$" hex16 "(a%d)",(d16<0)?'-':'+',(d16<0)?-d16:d16,inst&7);
 		if(!(inst&0x80)){
 			sprintf(sdebug,"movep%s %s,d%d",
-				((inst&0x40)==0x40)?".l":"  ",
+				((inst&0x40)==0x40)?".l":"	",
 				eabuffer,inst>>9
 			);
 		}else{
 			sprintf(sdebug,"movep%s d%d,%s",
-				((inst&0x40)==0x40)?".l":"  ",
+				((inst&0x40)==0x40)?".l":"	",
 				inst>>9,eabuffer
 			);
 		}
 	}else{
 		ea;
 		switch((inst>>6)&3){
-		case 0:sprintf(sdebug,"btst    d%d,%s",inst>>9,eabuffer);break;
-		case 1:sprintf(sdebug,"bchg    d%d,%s",inst>>9,eabuffer);break;
-		case 2:sprintf(sdebug,"bclr    d%d,%s",inst>>9,eabuffer);break;
-		case 3:sprintf(sdebug,"bset    d%d,%s",inst>>9,eabuffer);break;
+		case 0:sprintf(sdebug,"btst	   d%d,%s",inst>>9,eabuffer);break;
+		case 1:sprintf(sdebug,"bchg	   d%d,%s",inst>>9,eabuffer);break;
+		case 2:sprintf(sdebug,"bclr	   d%d,%s",inst>>9,eabuffer);break;
+		case 3:sprintf(sdebug,"bset	   d%d,%s",inst>>9,eabuffer);break;
 		default:break;
 		}
 	}
@@ -361,7 +361,7 @@ static void m68_bitopdn_x(void){
 
 #define bittest_st(name,dump) static void name(void){\
 	byte shiftby=(fetch()&0xFF);\
-	ea;sprintf(sdebug,"%s    #$"hex08",%s",dump,shiftby,eabuffer);\
+	ea;sprintf(sdebug,"%s	 #$"hex08",%s",dump,shiftby,eabuffer);\
 }
 
 bittest_st(m68_btst_st_x,"btst")
@@ -376,7 +376,7 @@ bittest_st(m68_bchg_st_x,"bchg")
 	int32 currentpc=debugpc;\
 	disp=(int08)(inst&0xFF);\
 	if(!disp)disp=fetch();\
-	sprintf(sdebug,"%s     ($"hexlong")",dump,currentpc+disp);\
+	sprintf(sdebug,"%s	   ($"hexlong")",dump,currentpc+disp);\
 }
 
 conditional_branch(m68_bra_____x,"bra")
@@ -402,8 +402,8 @@ static void name(void){\
 	ea;if(isaddressr){\
 		int16 disp;\
 		disp=fetch();\
-		sprintf(sdebug,"%s    d%d,($"hexlong")",dump2,inst&7,debugpc+disp-2);\
-	}else sprintf(sdebug,"%s     %s",dump1,eabuffer);\
+		sprintf(sdebug,"%s	  d%d,($"hexlong")",dump2,inst&7,debugpc+disp-2);\
+	}else sprintf(sdebug,"%s	 %s",dump1,eabuffer);\
 }
 
 scc_dbcc(m68_st______x,"st ","dbt ")
@@ -425,18 +425,18 @@ scc_dbcc(m68_sle_____x,"sle","dble")
 
 /******************** JMP ********************/
 
-static void m68_jmp_____x(void){ea;sprintf(sdebug,"jmp     %s",eabuffer);}
+static void m68_jmp_____x(void){ea;sprintf(sdebug,"jmp	   %s",eabuffer);}
 
 /******************** JSR/BSR ********************/
 
-static void m68_jsr_____x(void){ea;sprintf(sdebug,"jsr     %s",eabuffer);}
+static void m68_jsr_____x(void){ea;sprintf(sdebug,"jsr	   %s",eabuffer);}
 
 static void m68_bsr_____x(void){
 	int16 disp;
 	int32 currentpc=debugpc;
 	disp=(int08)(inst&0xFF);
 	if(!disp)disp=fetch();
-	sprintf(sdebug,"%s     ($"hexlong")","bsr",disp+currentpc);
+	sprintf(sdebug,"%s	   ($"hexlong")","bsr",disp+currentpc);
 }
 
 /******************** TAS ********************/
@@ -447,23 +447,23 @@ static void m68_tas_____b(void){
 		sprintf(sdebug,"illegal");
 	}else{
 		ea;
-		sprintf(sdebug,"tas     %s",eabuffer);
+		sprintf(sdebug,"tas		%s",eabuffer);
 	}
 }
 
 /******************** LEA ********************/
 
 static void m68_lea___n_l(void){
-	ea;sprintf(sdebug,"lea     %s,a%d",eabuffer,(inst>>9)&7);
+	ea;sprintf(sdebug,"lea	   %s,a%d",eabuffer,(inst>>9)&7);
 }
 
 /******************** PEA ********************/
 
 static void m68_pea_____l(void){
 	ea;if(isregister){/* SWAP Dn */
-		sprintf(sdebug,"swap    d%d",inst&7);
+		sprintf(sdebug,"swap	d%d",inst&7);
 	}else{
-		sprintf(sdebug,"pea     %s",eabuffer);
+		sprintf(sdebug,"pea		%s",eabuffer);
 	}
 }
 
@@ -489,130 +489,130 @@ negate_ea(m68_tst_____b,"tst.b ")
 negate_ea(m68_tst_____w,"tst   ")
 negate_ea(m68_tst_____l,"tst.l ")
 
-/********************      SOURCE: IMMEDIATE DATA
+/********************	   SOURCE: IMMEDIATE DATA
 ********************* DESTINATION: EFFECTIVE ADDRESS
 ********************/
 
 #define im_to_ea(name,type,hextype,fetchtype,dump,r) static void name(void){\
 	type src=(type)fetchtype();\
 	if((inst&0x3F)==0x3C){\
-	sprintf(sdebug,"%s   #$"hextype",%s",dump,src,r);\
+	sprintf(sdebug,"%s	 #$"hextype",%s",dump,src,r);\
 	}else{\
-	ea;sprintf(sdebug,"%s   #$"hextype",%s",dump,src,eabuffer);\
+	ea;sprintf(sdebug,"%s	#$"hextype",%s",dump,src,eabuffer);\
 	}\
 }
 
 im_to_ea(m68_ori_____b,byte ,hex08,fetch ,"or.b ","ccr")
-im_to_ea(m68_ori_____w,word ,hex16,fetch ,"or   ","sr" )
+im_to_ea(m68_ori_____w,word ,hex16,fetch ,"or	","sr" )
 im_to_ea(m68_ori_____l,dword,hex32,fetchl,"or.l ",""   )
 im_to_ea(m68_andi____b,byte ,hex08,fetch ,"and.b","ccr")
-im_to_ea(m68_andi____w,word ,hex16,fetch ,"and  ","sr" )
+im_to_ea(m68_andi____w,word ,hex16,fetch ,"and	","sr" )
 im_to_ea(m68_andi____l,dword,hex32,fetchl,"and.l",""   )
 im_to_ea(m68_eori____b,byte ,hex08,fetch ,"eor.b","ccr")
-im_to_ea(m68_eori____w,word ,hex16,fetch ,"eor  ","sr" )
+im_to_ea(m68_eori____w,word ,hex16,fetch ,"eor	","sr" )
 im_to_ea(m68_eori____l,dword,hex32,fetchl,"eor.l",""   )
 im_to_ea(m68_addi____b,byte ,hex08,fetch ,"add.b",""   )
-im_to_ea(m68_addi____w,word ,hex16,fetch ,"add  ",""   )
+im_to_ea(m68_addi____w,word ,hex16,fetch ,"add	",""   )
 im_to_ea(m68_addi____l,dword,hex32,fetchl,"add.l",""   )
 im_to_ea(m68_subi____b,byte ,hex08,fetch ,"sub.b",""   )
-im_to_ea(m68_subi____w,word ,hex16,fetch ,"sub  ",""   )
+im_to_ea(m68_subi____w,word ,hex16,fetch ,"sub	",""   )
 im_to_ea(m68_subi____l,dword,hex32,fetchl,"sub.l",""   )
 im_to_ea(m68_cmpi____b,byte ,hex08,fetch ,"cmp.b",""   )
-im_to_ea(m68_cmpi____w,word ,hex16,fetch ,"cmp  ",""   )
+im_to_ea(m68_cmpi____w,word ,hex16,fetch ,"cmp	",""   )
 im_to_ea(m68_cmpi____l,dword,hex32,fetchl,"cmp.l",""   )
 
-/********************      SOURCE: EFFECTIVE ADDRESS
+/********************	   SOURCE: EFFECTIVE ADDRESS
 ********************* DESTINATION: DATA REGISTER
 ********************/
 
 #define ea_to_dn(name,dump) static void name(void){\
-	ea;sprintf(sdebug,"%s   %s,d%d",dump,eabuffer,(inst>>9)&7);\
+	ea;sprintf(sdebug,"%s	%s,d%d",dump,eabuffer,(inst>>9)&7);\
 }
 
 ea_to_dn(m68_or__d_n_b,"or.b ")
-ea_to_dn(m68_or__d_n_w,"or   ")
+ea_to_dn(m68_or__d_n_w,"or	 ")
 ea_to_dn(m68_or__d_n_l,"or.l ")
 ea_to_dn(m68_and_d_n_b,"and.b")
-ea_to_dn(m68_and_d_n_w,"and  ")
+ea_to_dn(m68_and_d_n_w,"and	 ")
 ea_to_dn(m68_and_d_n_l,"and.l")
 ea_to_dn(m68_add_d_n_b,"add.b")
-ea_to_dn(m68_add_d_n_w,"add  ")
+ea_to_dn(m68_add_d_n_w,"add	 ")
 ea_to_dn(m68_add_d_n_l,"add.l")
 ea_to_dn(m68_sub_d_n_b,"sub.b")
-ea_to_dn(m68_sub_d_n_w,"sub  ")
+ea_to_dn(m68_sub_d_n_w,"sub	 ")
 ea_to_dn(m68_sub_d_n_l,"sub.l")
 ea_to_dn(m68_cmp_d_n_b,"cmp.b")
-ea_to_dn(m68_cmp_d_n_w,"cmp  ")
+ea_to_dn(m68_cmp_d_n_w,"cmp	 ")
 ea_to_dn(m68_cmp_d_n_l,"cmp.l")
 
-/********************      SOURCE: EFFECTIVE ADDRESS
+/********************	   SOURCE: EFFECTIVE ADDRESS
 ********************* DESTINATION: ADDRESS REGISTER
 ********************/
 
 #define ea_to_an(name,dump) static void name(void){\
-	ea;sprintf(sdebug,"%s   %s,a%d",dump,eabuffer,((inst>>9)&7));\
+	ea;sprintf(sdebug,"%s	%s,a%d",dump,eabuffer,((inst>>9)&7));\
 }
 
-ea_to_an(m68_adda__n_w,"add  ")
+ea_to_an(m68_adda__n_w,"add	 ")
 ea_to_an(m68_adda__n_l,"add.l")
-ea_to_an(m68_suba__n_w,"sub  ")
+ea_to_an(m68_suba__n_w,"sub	 ")
 ea_to_an(m68_suba__n_l,"sub.l")
-ea_to_an(m68_cmpa__n_w,"cmp  ")
+ea_to_an(m68_cmpa__n_w,"cmp	 ")
 ea_to_an(m68_cmpa__n_l,"cmp.l")
 
-/******************** SUPPORT ROUTINE:  ADDX AND SUBX
+/******************** SUPPORT ROUTINE:	ADDX AND SUBX
 ********************/
 
 #define support_addsubx(name,dump)\
 static void name(void){\
 	word nregx=(inst>>9)&7,nregy=inst&7;\
 	if(inst&0x0008)sprintf(sdebug,"%s  -(a%d),-(a%d)",dump,nregy,nregx);\
-	else sprintf(sdebug,"%s  d%d,d%d",dump,nregy,nregx);\
+	else sprintf(sdebug,"%s	 d%d,d%d",dump,nregy,nregx);\
 }
 
 support_addsubx(m68support_addx_b,"addx.b")
-support_addsubx(m68support_addx_w,"addx  ")
+support_addsubx(m68support_addx_w,"addx	 ")
 support_addsubx(m68support_addx_l,"addx.l")
 support_addsubx(m68support_subx_b,"subx.b")
-support_addsubx(m68support_subx_w,"subx  ")
+support_addsubx(m68support_subx_w,"subx	 ")
 support_addsubx(m68support_subx_l,"subx.l")
 
 #define support_bcd(name,dump)\
 static void name(void){\
 	word nregx=(inst>>9)&7,nregy=inst&7;\
-	if(inst&0x0008)sprintf(sdebug,"%s    -(a%d),-(a%d)",dump,nregy,nregx);\
-	else sprintf(sdebug,"%s  d%d,d%d",dump,nregy,nregx);\
+	if(inst&0x0008)sprintf(sdebug,"%s	 -(a%d),-(a%d)",dump,nregy,nregx);\
+	else sprintf(sdebug,"%s	 d%d,d%d",dump,nregy,nregx);\
 }
 
 support_bcd(m68support_abcd,"abcd")
 support_bcd(m68support_sbcd,"sbcd")
 
-/******************** SUPPORT ROUTINE:  CMPM
+/******************** SUPPORT ROUTINE:	CMPM
 ********************/
 
 #define support_cmpm(name,dump) static void name(void){\
-	sprintf(sdebug,"%s   (a%d)+,(a%d)+",dump,inst&7,(inst>>9)&7);\
+	sprintf(sdebug,"%s	 (a%d)+,(a%d)+",dump,inst&7,(inst>>9)&7);\
 }
 
 support_cmpm(m68support_cmpm_b,"cmp.b")
-support_cmpm(m68support_cmpm_w,"cmp  ")
+support_cmpm(m68support_cmpm_w,"cmp	 ")
 support_cmpm(m68support_cmpm_l,"cmp.l")
 
-/******************** SUPPORT ROUTINE:  EXG
+/******************** SUPPORT ROUTINE:	EXG
 ********************/
 
 static void m68support_exg_same(void){
 	dword rx;
 	rx=(inst&8)|((inst>>9)&7);
-	sprintf(sdebug,"exg     %c%d,%c%d",
+	sprintf(sdebug,"exg		%c%d,%c%d",
 		rx&8?'a':'d',rx&7,inst&8?'a':'d',inst&7);
 }
 
 static void m68support_exg_diff(void){
-	sprintf(sdebug,"exg     d%d,a%d",(inst>>9)&7,inst&7);
+	sprintf(sdebug,"exg		d%d,a%d",(inst>>9)&7,inst&7);
 }
 
-/********************      SOURCE: DATA REGISTER
+/********************	   SOURCE: DATA REGISTER
 ********************* DESTINATION: EFFECTIVE ADDRESS
 *********************
 ********************* calls a support routine if EA is a register
@@ -621,50 +621,50 @@ static void m68support_exg_diff(void){
 #define dn_to_ea(name,dump,s_cond,s_routine)\
 static void name(void){\
 	ea;if(s_cond)s_routine();\
-	else sprintf(sdebug,"%s   d%d,%s",dump,(inst>>9)&7,eabuffer);\
+	else sprintf(sdebug,"%s	  d%d,%s",dump,(inst>>9)&7,eabuffer);\
 }
 
 dn_to_ea(m68_add_e_n_b,"add.b",isregister,m68support_addx_b)
-dn_to_ea(m68_add_e_n_w,"add  ",isregister,m68support_addx_w)
+dn_to_ea(m68_add_e_n_w,"add	 ",isregister,m68support_addx_w)
 dn_to_ea(m68_add_e_n_l,"add.l",isregister,m68support_addx_l)
 dn_to_ea(m68_sub_e_n_b,"sub.b",isregister,m68support_subx_b)
-dn_to_ea(m68_sub_e_n_w,"sub  ",isregister,m68support_subx_w)
+dn_to_ea(m68_sub_e_n_w,"sub	 ",isregister,m68support_subx_w)
 dn_to_ea(m68_sub_e_n_l,"sub.l",isregister,m68support_subx_l)
 dn_to_ea(m68_eor_e_n_b,"eor.b",isaddressr,m68support_cmpm_b)
-dn_to_ea(m68_eor_e_n_w,"eor  ",isaddressr,m68support_cmpm_w)
+dn_to_ea(m68_eor_e_n_w,"eor	 ",isaddressr,m68support_cmpm_w)
 dn_to_ea(m68_eor_e_n_l,"eor.l",isaddressr,m68support_cmpm_l)
 dn_to_ea(m68_or__e_n_b,"or.b ",isregister,m68support_sbcd)
-dn_to_ea(m68_or__e_n_w,"or   ",isregister,m68unsupported)
+dn_to_ea(m68_or__e_n_w,"or	 ",isregister,m68unsupported)
 dn_to_ea(m68_or__e_n_l,"or.l ",isregister,m68unsupported)
 dn_to_ea(m68_and_e_n_b,"and.b",isregister,m68support_abcd)
-dn_to_ea(m68_and_e_n_w,"and  ",isregister,m68support_exg_same)
+dn_to_ea(m68_and_e_n_w,"and	 ",isregister,m68support_exg_same)
 dn_to_ea(m68_and_e_n_l,"and.l",isaddressr,m68support_exg_diff)
 
-/********************      SOURCE: QUICK DATA
+/********************	   SOURCE: QUICK DATA
 ********************* DESTINATION: EFFECTIVE ADDRESS
 ********************/
 
 #define qn_to_ea(name,dump1) static void name(void){\
-	ea;sprintf(sdebug,"%s   #%d,%s",dump1,(((inst>>9)&7)==0)?8:(inst>>9)&7,eabuffer);\
+	ea;sprintf(sdebug,"%s	#%d,%s",dump1,(((inst>>9)&7)==0)?8:(inst>>9)&7,eabuffer);\
 }
 
 qn_to_ea(m68_addq__n_b,"add.b")
-qn_to_ea(m68_addq__n_w,"add  ")
+qn_to_ea(m68_addq__n_w,"add	 ")
 qn_to_ea(m68_addq__n_l,"add.l")
 qn_to_ea(m68_subq__n_b,"sub.b")
-qn_to_ea(m68_subq__n_w,"sub  ")
+qn_to_ea(m68_subq__n_w,"sub	 ")
 qn_to_ea(m68_subq__n_l,"sub.l")
 
-/********************      SOURCE: QUICK DATA
+/********************	   SOURCE: QUICK DATA
 ********************* DESTINATION: DATA REGISTER
 ********************/
 /* MOVEQ is the only instruction that uses this form */
 
 static void m68_moveq_n_l(void){
-	sprintf(sdebug,"moveq   #$"hex08",d%d",inst&0xFF,(inst>>9)&7);
+	sprintf(sdebug,"moveq	#$"hex08",d%d",inst&0xFF,(inst>>9)&7);
 }
 
-/********************      SOURCE: EFFECTIVE ADDRESS
+/********************	   SOURCE: EFFECTIVE ADDRESS
 ********************* DESTINATION: EFFECTIVE ADDRESS
 ********************/
 /* MOVE is the only instruction that uses this form */
@@ -673,7 +673,7 @@ static void m68_moveq_n_l(void){
 	char tmpbuf[40];\
 	ea;strcpy(tmpbuf,eabuffer);\
 	eacalc[((((inst>>3)&(7<<3)))|((inst>>9)&7))]();\
-	sprintf(sdebug,"%s  %s,%s",dump,tmpbuf,eabuffer);\
+	sprintf(sdebug,"%s	%s,%s",dump,tmpbuf,eabuffer);\
 }
 
 ea_to_ea(m68_move____b,"move.b")
@@ -740,8 +740,8 @@ static void name(void){\
 	}\
 }
 
-movem_mem(m68_movem___w,"movem   ","ext     ")
-movem_mem(m68_movem___l,"movem.l ","ext.l   ")
+movem_mem(m68_movem___w,"movem	 ","ext		")
+movem_mem(m68_movem___l,"movem.l ","ext.l	")
 
 #define movem_reg(name,dump) static void name(void){\
 	word regmask;\
@@ -751,13 +751,13 @@ movem_mem(m68_movem___l,"movem.l ","ext.l   ")
 	sprintf(sdebug,dump "%s,%s",eabuffer,reglist);\
 }
 
-movem_reg(m68_movem_r_w,"movem   ")
+movem_reg(m68_movem_r_w,"movem	 ")
 movem_reg(m68_movem_r_l,"movem.l ")
 
 /******************** INSTRUCTIONS THAT INVOLVE SR/CCR ********************/
 
-static void m68_move2sr_w(void){ea;sprintf(sdebug,"move    %s,sr",eabuffer);}
-static void m68_movefsr_w(void){ea;sprintf(sdebug,"move    sr,%s",eabuffer);}
+static void m68_move2sr_w(void){ea;sprintf(sdebug,"move	   %s,sr",eabuffer);}
+static void m68_movefsr_w(void){ea;sprintf(sdebug,"move	   sr,%s",eabuffer);}
 static void m68_move2cc_w(void){ea;sprintf(sdebug,"move.b  %s,ccr",eabuffer);}
 static void m68_movefcc_w(void){ea;sprintf(sdebug,"move.b  ccr,%s",eabuffer);}
 
@@ -771,10 +771,10 @@ static void name(void){\
 	if((inst&0x20)==0)sprintf(tmpbuf,"#$"hex08",d%d",(((inst>>9)&7)==0)?8:(inst>>9)&7,inst&7);\
 	else sprintf(tmpbuf,"d%d,d%d",(inst>>9)&7,inst&7);\
 	switch(inst&0x18){\
-		case 0x00:sprintf(sdebug,"as%s   %s",sizedump,tmpbuf);break;\
-		case 0x08:sprintf(sdebug,"ls%s   %s",sizedump,tmpbuf);break;\
-		case 0x10:sprintf(sdebug,"rox%s  %s",sizedump,tmpbuf);break;\
-		case 0x18:sprintf(sdebug,"ro%s   %s",sizedump,tmpbuf);break;\
+		case 0x00:sprintf(sdebug,"as%s	 %s",sizedump,tmpbuf);break;\
+		case 0x08:sprintf(sdebug,"ls%s	 %s",sizedump,tmpbuf);break;\
+		case 0x10:sprintf(sdebug,"rox%s	 %s",sizedump,tmpbuf);break;\
+		case 0x18:sprintf(sdebug,"ro%s	 %s",sizedump,tmpbuf);break;\
 	}\
 }
 
@@ -793,44 +793,44 @@ static void m68_nop_____x(void){sprintf(sdebug,"nop");}
 
 static void m68_link_an_w(void){
 	int16 briefext=fetch();
-	sprintf(sdebug,"link    a%d,%c#$"hex16,inst&7,briefext<0?'-':'+',
+	sprintf(sdebug,"link	a%d,%c#$"hex16,inst&7,briefext<0?'-':'+',
 		briefext<0?-briefext:briefext
 	);
 }
 
 static void m68_unlk_an_x(void){
-	sprintf(sdebug,"unlk    a%d",inst&7);
+	sprintf(sdebug,"unlk	a%d",inst&7);
 }
 
-static void m68_stop____x(void){sprintf(sdebug,"stop    #$%04X",fetch());}
+static void m68_stop____x(void){sprintf(sdebug,"stop	#$%04X",fetch());}
 static void m68_rte_____x(void){sprintf(sdebug,"rte");}
 static void m68_rtr_____x(void){sprintf(sdebug,"rtr");}
 static void m68_reset___x(void){sprintf(sdebug,"reset");}
 static void m68_rtd_____x(void){
 	int16 briefext=fetch();
-	sprintf(sdebug,"rtd     %c#$"hex16,briefext<0?'-':'+',
+	sprintf(sdebug,"rtd		%c#$"hex16,briefext<0?'-':'+',
 		briefext<0?-briefext:briefext);
 }
-static void m68_divu__n_w(void){ea;sprintf(sdebug,"divu    %s,d%d",eabuffer,(inst>>9)&7);}
-static void m68_divs__n_w(void){ea;sprintf(sdebug,"divs    %s,d%d",eabuffer,(inst>>9)&7);}
-static void m68_mulu__n_w(void){ea;sprintf(sdebug,"mulu    %s,d%d",eabuffer,(inst>>9)&7);}
-static void m68_muls__n_w(void){ea;sprintf(sdebug,"muls    %s,d%d",eabuffer,(inst>>9)&7);}
+static void m68_divu__n_w(void){ea;sprintf(sdebug,"divu	   %s,d%d",eabuffer,(inst>>9)&7);}
+static void m68_divs__n_w(void){ea;sprintf(sdebug,"divs	   %s,d%d",eabuffer,(inst>>9)&7);}
+static void m68_mulu__n_w(void){ea;sprintf(sdebug,"mulu	   %s,d%d",eabuffer,(inst>>9)&7);}
+static void m68_muls__n_w(void){ea;sprintf(sdebug,"muls	   %s,d%d",eabuffer,(inst>>9)&7);}
 
-static void m68_asr_m___w(void){ea;sprintf(sdebug,"asr     %s",eabuffer);}
-static void m68_asl_m___w(void){ea;sprintf(sdebug,"asl     %s",eabuffer);}
-static void m68_lsr_m___w(void){ea;sprintf(sdebug,"lsr     %s",eabuffer);}
-static void m68_lsl_m___w(void){ea;sprintf(sdebug,"lsl     %s",eabuffer);}
-static void m68_roxr_m__w(void){ea;sprintf(sdebug,"roxr    %s",eabuffer);}
-static void m68_roxl_m__w(void){ea;sprintf(sdebug,"roxl    %s",eabuffer);}
-static void m68_ror_m___w(void){ea;sprintf(sdebug,"ror     %s",eabuffer);}
-static void m68_rol_m___w(void){ea;sprintf(sdebug,"rol     %s",eabuffer);}
+static void m68_asr_m___w(void){ea;sprintf(sdebug,"asr	   %s",eabuffer);}
+static void m68_asl_m___w(void){ea;sprintf(sdebug,"asl	   %s",eabuffer);}
+static void m68_lsr_m___w(void){ea;sprintf(sdebug,"lsr	   %s",eabuffer);}
+static void m68_lsl_m___w(void){ea;sprintf(sdebug,"lsl	   %s",eabuffer);}
+static void m68_roxr_m__w(void){ea;sprintf(sdebug,"roxr	   %s",eabuffer);}
+static void m68_roxl_m__w(void){ea;sprintf(sdebug,"roxl	   %s",eabuffer);}
+static void m68_ror_m___w(void){ea;sprintf(sdebug,"ror	   %s",eabuffer);}
+static void m68_rol_m___w(void){ea;sprintf(sdebug,"rol	   %s",eabuffer);}
 
 static void m68_nbcd____b(void){ea;sprintf(sdebug,"nbcd.b  %s",eabuffer);}
-static void m68_chk___n_w(void){ea;sprintf(sdebug,"chk     %s,d%d",eabuffer,(inst>>9)&7);}
+static void m68_chk___n_w(void){ea;sprintf(sdebug,"chk	   %s,d%d",eabuffer,(inst>>9)&7);}
 
-static void m68_trap_nn_x(void){sprintf(sdebug,"trap    #%d",inst&0xF);}
-static void m68_move_2u_l(void){sprintf(sdebug,"move.l  a%d,usp",inst&7);}
-static void m68_move_fu_l(void){sprintf(sdebug,"move.l  usp,a%d",inst&7);}
+static void m68_trap_nn_x(void){sprintf(sdebug,"trap	#%d",inst&0xF);}
+static void m68_move_2u_l(void){sprintf(sdebug,"move.l	a%d,usp",inst&7);}
+static void m68_move_fu_l(void){sprintf(sdebug,"move.l	usp,a%d",inst&7);}
 
 static void m68_trapv___x(void){sprintf(sdebug,"trapv");}
 
@@ -846,7 +846,7 @@ static char*specialregister(unsigned short int code){
 
 static void m68_movec_r_x(void){
 	unsigned short int f=fetch();
-	sprintf(sdebug,"movec   %s,%c%d",
+	sprintf(sdebug,"movec	%s,%c%d",
 		specialregister(f),
 		(f&0x8000)?'a':'d',(f>>12)&7
 	);
@@ -854,7 +854,7 @@ static void m68_movec_r_x(void){
 
 static void m68_movec_c_x(void){
 	unsigned short int f=fetch();
-	sprintf(sdebug,"movec   %c%d,%s",
+	sprintf(sdebug,"movec	%c%d,%s",
 		(f&0x8000)?'a':'d',(f>>12)&7,
 		specialregister(f)
 	);
@@ -1166,7 +1166,7 @@ static void cpudebug_disassemble(int n) {
 			addr += 2;
 		}
 		while(isize < 10) {
-			cpudebug_printf("     ");
+			cpudebug_printf("	  ");
 			isize += 2;
 		}
 		cpudebug_printf("%s\n", sdebug);
@@ -1184,12 +1184,12 @@ static void cpudebug_hexdump(void) {
 		);
 		for(j = 0; j < 16; j += 2) {
 			k = s68000fetch(tmpaddr) & 0xFFFF;
-			tmpchar[j    ] = k >> 8;
+			tmpchar[j	 ] = k >> 8;
 			tmpchar[j + 1] = k & 0xFF;
 			tmpaddr += 2;
 			cpudebug_printf("%02X%02X%c",
 				tmpchar[j], tmpchar[j + 1],
-				(( hexaddr            == tmpaddr   )&&(j!=14))?'>':
+				(( hexaddr			  == tmpaddr   )&&(j!=14))?'>':
 				(((hexaddr&0xFFFFFFFE)==(tmpaddr-2))?'<':' ')
 			);
 		}
@@ -1207,23 +1207,23 @@ static void cpudebug_hexdump(void) {
 static void cpudebug_registerdump(void) {
 	int i;
 	cpudebug_printf(
-		"d0=%08X   d4=%08X   a0=%08X   a4=%08X   %c%c%c%c%c\n",
+		"d0=%08X   d4=%08X	 a0=%08X   a4=%08X	 %c%c%c%c%c\n",
 		s68000context.dreg[0],s68000context.dreg[4],
 		s68000context.areg[0],s68000context.areg[4],
 		(s68000context.sr >> 4) & 1 ? 'X' : '-',
 		(s68000context.sr >> 3) & 1 ? 'N' : '-',
 		(s68000context.sr >> 2) & 1 ? 'Z' : '-',
 		(s68000context.sr >> 1) & 1 ? 'V' : '-',
-		(s68000context.sr     ) & 1 ? 'C' : '-'
+		(s68000context.sr	  ) & 1 ? 'C' : '-'
 	);
 	cpudebug_printf(
-		"d1=%08X   d5=%08X   a1=%08X   a5=%08X   intmask=%d\n",
+		"d1=%08X   d5=%08X	 a1=%08X   a5=%08X	 intmask=%d\n",
 		s68000context.dreg[1], s68000context.dreg[5],
 		s68000context.areg[1], s68000context.areg[5],
 		(s68000context.sr >> 8) & 7
 	);
 	cpudebug_printf(
-		"d2=%08X   d6=%08X   a2=%08X   a6=%08X   ",
+		"d2=%08X   d6=%08X	 a2=%08X   a6=%08X	 ",
 		s68000context.dreg[2], s68000context.dreg[6],
 		s68000context.areg[2], s68000context.areg[6]
 	);
@@ -1235,7 +1235,7 @@ static void cpudebug_registerdump(void) {
 		}
 	}
 	cpudebug_printf(
-		"\nd3=%08X   d7=%08X   a3=%08X   a7=%08X   %csp=%08X\n",
+		"\nd3=%08X	 d7=%08X   a3=%08X	 a7=%08X   %csp=%08X\n",
 		s68000context.dreg[3], s68000context.dreg[7],
 		s68000context.areg[3], s68000context.areg[7],
 		((s68000context.sr)&0x2000)?'u':'s', s68000context.asp
@@ -1274,16 +1274,16 @@ int cpudebug_interactive(
 		switch(*cmd) {
 		case '?':
 			cpudebug_printf(
-"b [address]           Run continuously, break at PC=[address]\n"
-"d [address]           Dump memory, starting at [address]\n"
-"h                     Hardware dump\n"
-"i [number]            Generate hardware interrupt [number]\n"
-"j [address]           Jump directly to [address]\n"
-"q                     Quit\n"
-"r                     Show register dump and next instruction\n"
-"s [n]                 Switch to CPU [n]\n"
-"t [hex number]        Trace through [hex number] instructions\n"
-"u [address]           Unassemble code, starting at [address]\n"
+"b [address]		   Run continuously, break at PC=[address]\n"
+"d [address]		   Dump memory, starting at [address]\n"
+"h					   Hardware dump\n"
+"i [number]			   Generate hardware interrupt [number]\n"
+"j [address]		   Jump directly to [address]\n"
+"q					   Quit\n"
+"r					   Show register dump and next instruction\n"
+"s [n]				   Switch to CPU [n]\n"
+"t [hex number]		   Trace through [hex number] instructions\n"
+"u [address]		   Unassemble code, starting at [address]\n"
 			);
 			break;
 		case 'b':

@@ -30,69 +30,73 @@
 ** will be used as a scratch register (in some cases the x86 instruction set
 ** demands this).
 **
-** EAX: Bit   0  : V flag
-**      Bit  1-7 : MUST BE ZERO
-**      Bit   8  : C flag
-**      Bit  14  : Z flag
-**      Bit  15  : N flag
-**      Bit 16-31: undefined
+** EAX: Bit	  0	 : V flag
+**		Bit	 1-7 : MUST BE ZERO
+**		Bit	  8	 : C flag
+**		Bit	 14	 : Z flag
+**		Bit	 15	 : N flag
+**		Bit 16-31: undefined
 ** EBX: Lower 16 bits: Current instruction word or register number
-**      Upper 16 bits: zero
+**		Upper 16 bits: zero
 ** ECX: Primary data
 ** EDX: Primary address
-** EBP: Current base offset of PC
-** ESI: Current PC, including base offset
+** EBP/RBP: Current base offset of PC
+** ESI/RSI: Current PC, including base offset
 ** EDI: Cycle counter
+**
+** x64:
+** R12: __jmptbl
+** R13: contextbegin
 */
 /***************************************************************************/
 /*
-**  68010 Loop Mode Timing
-**  ----------------------
+**	68010 Loop Mode Timing
+**	----------------------
 **
-**  Loop mode is implemented entirely in the DBRA instruction.  It will
-**  detect when it's supposed to be in loop mode, and adjust its timing when
-**  applicable.
+**	Loop mode is implemented entirely in the DBRA instruction.	It will
+**	detect when it's supposed to be in loop mode, and adjust its timing when
+**	applicable.
 **
-**  The __loopmode variable controls when loop mode is active.  It is set to
-**  1 after an eligible loop is completed.  It is set to 0 when the loop
-**  terminates, or when an interrupt / exception occurs.
+**	The __loopmode variable controls when loop mode is active.	It is set to
+**	1 after an eligible loop is completed.	It is set to 0 when the loop
+**	terminates, or when an interrupt / exception occurs.
 **
-**  Loop info byte:
+**	Loop info byte:
 **
-**  Bits 1-3:  Continuation cycles / 2
-**  Bits 4-6:  Termination cycles / 2
-**  Bits 7-0:  (Expiration cycles - continuation cycles) / 2
-**  (bit 7 wraps around to bit 0)
+**	Bits 1-3:  Continuation cycles / 2
+**	Bits 4-6:  Termination cycles / 2
+**	Bits 7-0:  (Expiration cycles - continuation cycles) / 2
+**	(bit 7 wraps around to bit 0)
 **
-**  With the loop info byte in AL:
-**     To get the continuation cycles:
-**          and eax,byte 0Eh
-**     To get the termination cycles:
-**          shr al,3
-**          and eax,byte 0Eh
-**     To get the continue/expire difference:
-**          rol al,2
-**          and eax,byte 06h
+**	With the loop info byte in AL:
+**	   To get the continuation cycles:
+**			and eax,byte 0Eh
+**	   To get the termination cycles:
+**			shr al,3
+**			and eax,byte 0Eh
+**	   To get the continue/expire difference:
+**			rol al,2
+**			and eax,byte 06h
 **
-**  Default = DBh
-**           (11011011)
-**                101 : 101 = 5   2*5            = 10 continuation cycles
-**             101    : 101 = 5   2*5            = 10 termination cycles
-**            1      1:  11 = 3   2*3 = 6   10+6 = 16 expiration cycles
+**	Default = DBh
+**			 (11011011)
+**				  101 : 101 = 5	  2*5			 = 10 continuation cycles
+**			   101	  : 101 = 5	  2*5			 = 10 termination cycles
+**			  1		 1:	 11 = 3	  2*3 = 6	10+6 = 16 expiration cycles
 **
-**  (10/10/16 corresponds to the normal DBRA timing behavior)
+**	(10/10/16 corresponds to the normal DBRA timing behavior)
 */
 /***************************************************************************/
 /*
 ** Algorithm for trace checkpoint in s680x0exec:
 **
 ** If the SR trace flag is set {
-**   Set the trace trickybit.  This differentiates us from the out-of-time
-**    case above.
-**   Set cycles_leftover = cycles_needed.
-**   Force a context switch.
+**	 Set the trace trickybit.  This differentiates us from the out-of-time
+**	  case above.
+**	 Set cycles_leftover = cycles_needed.
+**	 Force a context switch.
 ** } otherwise {
-**   Clear the trace trickybit.
+**	 Clear the trace trickybit.
 ** }
 ** Begin the fetch/decode/execute loop as usual.
 **
@@ -101,9 +105,9 @@
 **
 ** Subtract usual number of cycles from edi
 ** If I'm out of time (edi is negative) {
-**   Jump to execend with SF set, as usual.
+**	 Jump to execend with SF set, as usual.
 ** } otherwise (guaranteed at least one more instruction) {
-**   Jump to the s680x0exec trace checkpoint.
+**	 Jump to the s680x0exec trace checkpoint.
 ** }
 **
 **
@@ -113,12 +117,12 @@
 ** Upon reaching execend:
 **
 ** If the trace trickybit is set {
-**   Set cycles_needed = cycles_leftover.
-**   Add cycles_needed to edi.
-**   Generate a trace exception (clearing the SR trace flag in the process).
-**   Clear the trace trickybit.
-**   If edi is positive, resume the fetch/decode/execute loop.
-**    Otherwise, fall through to the usual epilogue code.
+**	 Set cycles_needed = cycles_leftover.
+**	 Add cycles_needed to edi.
+**	 Generate a trace exception (clearing the SR trace flag in the process).
+**	 Clear the trace trickybit.
+**	 If edi is positive, resume the fetch/decode/execute loop.
+**	  Otherwise, fall through to the usual epilogue code.
 ** }
 */
 /***************************************************************************/
@@ -127,14 +131,14 @@
 ** --------------
 **
 ** Cached rebase happens on:
-**  * JMP, JSR, RTS, RTE, RTR, RTD
-**  * Exceptions (except hardware interrupts)
+**	* JMP, JSR, RTS, RTE, RTR, RTD
+**	* Exceptions (except hardware interrupts)
 **
 ** Uncached rebase happens on:
-**  * Entry to s680x0exec()
-**  * Hardware interrupts
-**  * Supervisor flag change
-**  * Cache disable/invalidate (68020+)
+**	* Entry to s680x0exec()
+**	* Hardware interrupts
+**	* Supervisor flag change
+**	* Cache disable/invalidate (68020+)
 **
 ** I can't think of any good reason why the hardware interrupt case should be
 ** uncached, except it happens to be convenient.
@@ -145,23 +149,43 @@ typedef unsigned short word;
 typedef unsigned int   dword;
 
 static int use_stack   = -1;
-static int hog         = -1;
+static int hog		   = -1;
 static int addressbits = -1;
-static int cputype     = -1;
+static int cputype	   = -1;
+static int x64		   = -1;
+static int win64	   = -1;
+static int stackalign  = -1;
 static char *sourcename = NULL;
 
-/* This counts the number of instruction handling routines.  There's not much
+#define IS_WIN64 (x64 == 1 && win64 == 1)
+#define IS_AMD64 (x64 == 1 && win64 == 0)
+
+/* This counts the number of instruction handling routines.	 There's not much
 ** point to it except for curiosity. */
 static int routine_counter = 0;
 
 /* Misc. constants */
-static char *x86ax   [5] = {"?", "al"  , "ax"  , "?", "eax"  };
-static char *x86bx   [5] = {"?", "bl"  , "bx"  , "?", "ebx"  };
-static char *x86cx   [5] = {"?", "cl"  , "cx"  , "?", "ecx"  };
-static char *x86dx   [5] = {"?", "dl"  , "dx"  , "?", "edx"  };
+static char *x86ax	 [5] = {"?", "al"  , "ax"  , "?", "eax"	 };
+static char *x86bx	 [5] = {"?", "bl"  , "bx"  , "?", "ebx"	 };
+static char *x86cx	 [5] = {"?", "cl"  , "cx"  , "?", "ecx"	 };
+static char *x86dx	 [5] = {"?", "dl"  , "dx"  , "?", "edx"	 };
+static char *x86si	 [5] = {"?", "sil" , "si"  , "?", "esi"	 };
 static char *sizename[5] = {"?", "byte", "word", "?", "dword"};
 static int quickvalue[8] = {8, 1, 2, 3, 4, 5, 6, 7};
 static char direction[2] = {'r','l'};
+static char *x64rax	 [2] = {"eax", "rax"};
+static char *x64rbx	 [2] = {"ebx", "rbx"};
+static char *x64rcx	 [2] = {"ecx", "rcx"};
+static char *x64rdx	 [2] = {"edx", "rdx"};
+static char *x64rbp	 [2] = {"ebp", "rbp"};
+static char *x64rsi	 [2] = {"esi", "rsi"};
+static char *x64rdi	 [2] = {"edi", "rdi"};
+static char *x64rsp	 [2] = {"esp", "rsp"};
+static char *defp	 [2] = {"defd", "defq"};
+
+#define REGARG1 (x64 ? (win64 ? "rcx" : "rdi") : "eax")
+#define REGARG2 (x64 ? (win64 ? "rdx" : "rsi") : "edx")
+#define REGARG3 (x64 ? (win64 ? "r8"  : "rdx") : "ebx")
 
 /* Output file where code will be emitted */
 static FILE *codefile;
@@ -185,15 +209,15 @@ static unsigned char loopinfo[0x10000];
 ** Misc. global variables which are used while generating instruction
 ** handling routines.  Some of these may assume more than one role.
 */
-static enum eamode main_eamode;   /* EA mode, usually source */
+static enum eamode main_eamode;	  /* EA mode, usually source */
 static enum eamode main_destmode; /* EA mode, destination (for MOVE) */
-static int main_size;             /* Operand size (1, 2, or 4) */
-static int sizedef;               /* Size field in instruction word */
-static int main_reg;              /* Register number */
-static int main_cc;               /* Condition code (0-F) */
-static int main_dr;               /* Direction (right or left) */
-static int main_ir;               /* Immediate or register (for shifts) */
-static int main_qv;               /* Quick value */
+static int main_size;			  /* Operand size (1, 2, or 4) */
+static int sizedef;				  /* Size field in instruction word */
+static int main_reg;			  /* Register number */
+static int main_cc;				  /* Condition code (0-F) */
+static int main_dr;				  /* Direction (right or left) */
+static int main_ir;				  /* Immediate or register (for shifts) */
+static int main_qv;				  /* Quick value */
 
 /* Emit a line of code (format string with other junk) */
 static void emit(const char *fmt, ...) {
@@ -212,21 +236,175 @@ static void optiondump(FILE *o, char *prefix) {
 	fprintf(o, "%sCPU type: %d (%d-bit addresses)\n", prefix,
 		cputype, addressbits);
 	fprintf(o, "%sIdentifiers begin with \"%s\"\n", prefix,
-		sourcename);
-	fprintf(o, "%s%s calling conventions\n", prefix,
-		use_stack ? "Stack" : "Register");
+		sourcename); 
 	fprintf(o, "%sHog mode: %s\n", prefix,
 		hog ? "On" : "Off");
+	fprintf(o, "%sArchitecture: %s\n", prefix,
+		x64 ? "x64" : "x86");
+	if(x64) {
+		fprintf(o, "%s%s calling conventions\n", prefix,
+			win64 ? "Win64" : "AMD64");
+	} else {
+		fprintf(o, "%s%s calling conventions\n", prefix,
+			use_stack ? "Stack" : "Register");
+	}
+	fprintf(o, "%sStack alignment: %s\n", prefix,
+		stackalign ? "on" : "off");
 }
 
 static void gen_banner(void) {
 	emit("; Generated by STARSCREAM version " VERSION "\n");
-	emit("; For assembly by NASM only\n");
+	emit("; For assembly by %s only\n", x64 ? "YASM" : "NASM or YASM");
 	emit(";\n");
 	emit("; Options:\n");
 	optiondump(codefile, "; *  ");
 	emit(";\n");
-	emit("bits 32\n");
+	emit("bits %d\n", x64 ? 64 : 32);
+}
+
+static void gen_macros() {
+	/* alternative struct declaring, YASM is annoying */
+	emit("%%macro defstruct 1\n");
+	emit("%%1 equ 0\n");
+	emit("%%assign %%1_size 0\n");
+	emit("%%endmacro\n");
+	emit("%%macro def 3\n");
+	emit("%%1_%%2 equ %%1_size\n");
+	emit("%%assign %%1_size %%1_size+%%3\n");
+	emit("%%endmacro\n");
+	emit("%%macro defb 3\n");
+	emit("def %%1,%%2,%%3*1\n");
+	emit("%%endmacro\n");
+	emit("%%macro defw 3\n");
+	emit("def %%1,%%2,%%3*2\n");
+	emit("%%endmacro\n");
+	emit("%%macro defd 3\n");
+	emit("def %%1,%%2,%%3*4\n");
+	emit("%%endmacro\n");
+	emit("%%macro defq 3\n");
+	emit("def %%1,%%2,%%3*8\n");
+	emit("%%endmacro\n");
+	emit("%%define xAX %s\n", x64rax[x64]);
+	emit("%%define xBX %s\n", x64rbx[x64]);
+	emit("%%define xCX %s\n", x64rcx[x64]);
+	emit("%%define xDX %s\n", x64rdx[x64]);
+	emit("%%define xBP %s\n", x64rbp[x64]);
+	emit("%%define xSI %s\n", x64rsi[x64]);
+	emit("%%define xDI %s\n", x64rdi[x64]);
+	emit("%%define xSP %s\n", x64rsp[x64]);
+	emit("%%define RIP %s\n", x64 ? "wrt rip" : "");
+	emit("%%define PTR %s\n", x64 ? "qword" : "dword" );
+	emit("%%define PTRSIZE %d\n", x64 ? 8 : 4 );
+}
+
+enum Registers
+{
+	rAX = 0x0001,
+	rBX = 0x0002,
+	rCX = 0x0004,
+	rDX = 0x0008,
+	rBP = 0x0010,
+	rSI = 0x0020,
+	rDI = 0x0040,
+	r8	= 0x0080,
+	r9	= 0x0100,
+	r10 = 0x0200,
+	r11 = 0x0400,
+	r12 = 0x0800,
+	r13 = 0x1000,
+	r14 = 0x2000,
+	r15 = 0x4000,
+};
+
+/* registers to preserve according to calling convention */
+#define PRESERVE_REGMASK (x64 ? (win64 ? (rBX|rBP|rSI|rDI|r12|r13|r14|r15) : (rBX|rBP|r12|r13|r14|r15)) : (rBX|rBP|rSI|rDI))
+
+/* registers in use throughout starscream */
+#define REGSUSED (r8 | r9 | r12 | r13 | rAX | rBX | rCX | rDX | rBP | rSI | rDI)
+
+static int countbits(int i) {
+	int r = 0;
+	while(i) {
+		i &= ~(i & -i);
+		++r;
+	}
+	
+	return r;
+}
+
+static int preserve(enum Registers regs) {
+	int r = 0;
+	regs &= PRESERVE_REGMASK;
+	if(regs & rAX) { emit("push xAX\n"); ++r; }
+	if(regs & rBX) { emit("push xBX\n"); ++r; }
+	if(regs & rCX) { emit("push xCX\n"); ++r; }
+	if(regs & rDX) { emit("push xDX\n"); ++r; }
+	if(regs & rBP) { emit("push xBP\n"); ++r; }
+	if(regs & rSI) { emit("push xSI\n"); ++r; }
+	if(regs & rDI) { emit("push xDI\n"); ++r; }
+	if(regs & r12) { emit("push r12\n"); ++r; }
+	if(regs & r13) { emit("push r13\n"); ++r; }
+	if(regs & r14) { emit("push r14\n"); ++r; }
+	if(regs & r15) { emit("push r15\n"); ++r; }
+	return r * (x64 ? 8 : 4);
+}
+
+static void restore(enum Registers regs) {
+	regs &= PRESERVE_REGMASK;
+	if(regs & r15) emit("pop r15\n");
+	if(regs & r14) emit("pop r14\n");
+	if(regs & r13) emit("pop r13\n");
+	if(regs & r12) emit("pop r12\n");
+	if(regs & rDI) emit("pop xDI\n");
+	if(regs & rSI) emit("pop xSI\n");
+	if(regs & rBP) emit("pop xBP\n");
+	if(regs & rDX) emit("pop xDX\n");
+	if(regs & rCX) emit("pop xCX\n");
+	if(regs & rBX) emit("pop xBX\n");
+	if(regs & rAX) emit("pop xAX\n");
+}
+
+static void pushad() {
+	preserve(REGSUSED);
+}
+
+static void popad() {
+	restore(REGSUSED);
+}
+
+static void common_dax(const char* ins)
+{
+	int myline = linenum; linenum += 4;
+	emit("lahf\n");
+	emit("jc dax%d\n", myline);
+	emit("mov r9b,byte 0\n");
+	emit("cmp al,99h\n");
+	emit("jbe dax%d\n",myline+1);
+	emit("dax%d:\n",myline);
+	emit("mov r9b,0x60\n");
+	emit("or ax,0x0100\n");
+	emit("dax%d:\n",myline+1);
+	emit("test ax,word 0x1000\n");
+	emit("jnz dax%d\n",myline+2);
+	emit("mov r8b,al\n");
+	emit("and r8b,0xF\n");
+	emit("cmp r8b,9\n");
+	emit("jbe dax%d\n",myline+3);
+	emit("dax%d:\n", myline+2);
+	emit("add r9b,0x06\n");
+	emit("dax%d:\n",myline+3);
+	emit("%s al,r9b\n", ins);
+	emit("sahf\n");
+}
+
+static void daa() {
+	if(x64) common_dax("add");
+	else	emit("daa\n");
+}
+
+static void das() {
+	if(x64) common_dax("sub");
+	else	emit("das\n");
 }
 
 static void align(int n) {
@@ -242,18 +420,32 @@ static void maskaddress(char *reg) {
 static void begin_source_proc(char *fname) {
 	emit("global _%s%s\n", sourcename, fname);
 	emit("global %s%s_\n", sourcename, fname);
+	emit("global %s%s\n", sourcename, fname);
 	emit("_%s%s:\n", sourcename, fname);
 	emit("%s%s_:\n", sourcename, fname);
+	emit("%s%s:\n", sourcename, fname);
 }
 
 /* Generate variables */
 static void gen_variables(void) {
+	/* programregion */
+	emit("defstruct pr\n");
+	emit("defd pr,lowaddr,1\n");
+	emit("defd pr,highaddr,1\n");
+	emit("%s   pr,offset,1\n", x64 ? "defq" : "defd");
+	
+	/* dataregion */
+	emit("defstruct dr\n");
+	emit("defd dr,lowaddr,1\n");
+	emit("defd dr,highaddr,1\n");
+	emit("%s   dr,memorycall,1\n", x64 ? "defq" : "defd");
+	emit("%s   dr,userdata,1\n", x64 ? "defq" : "defd");
+	
 	emit("section .data\n");
-	emit("bits 32\n");
+	emit("bits %d\n", x64 ? 64 : 32);
 	emit("global _%scontext\n", sourcename);
-	align(8);
-	emit("_%scontext:\n", sourcename);
-	emit("contextbegin:\n");
+	emit("global %scontext\n", sourcename);
+	emit("defstruct cpucontext\n");
 	/*
 	** CONTEXTINFO_MEM16
 	** CONTEXTINFO_MEM16FC
@@ -261,26 +453,26 @@ static void gen_variables(void) {
 	** 16-bit memory interface
 	*/
 	if(cputype <= 68010) {
-		emit("__fetch                dd 0\n");
-		emit("__readbyte             dd 0\n");
-		emit("__readword             dd 0\n");
-		emit("__writebyte            dd 0\n");
-		emit("__writeword            dd 0\n");
-		emit("__s_fetch              dd 0\n");
-		emit("__s_readbyte           dd 0\n");
-		emit("__s_readword           dd 0\n");
-		emit("__s_writebyte          dd 0\n");
-		emit("__s_writeword          dd 0\n");
-		emit("__u_fetch              dd 0\n");
-		emit("__u_readbyte           dd 0\n");
-		emit("__u_readword           dd 0\n");
-		emit("__u_writebyte          dd 0\n");
-		emit("__u_writeword          dd 0\n");
+		emit("%s cpucontext,fetch,		 1\n", defp[x64]);
+		emit("%s cpucontext,readbyte,	 1\n", defp[x64]);
+		emit("%s cpucontext,readword,	 1\n", defp[x64]);
+		emit("%s cpucontext,writebyte,	 1\n", defp[x64]);
+		emit("%s cpucontext,writeword,	 1\n", defp[x64]);
+		emit("%s cpucontext,s_fetch,	 1\n", defp[x64]);
+		emit("%s cpucontext,s_readbyte,	 1\n", defp[x64]);
+		emit("%s cpucontext,s_readword,	 1\n", defp[x64]);
+		emit("%s cpucontext,s_writebyte, 1\n", defp[x64]);
+		emit("%s cpucontext,s_writeword, 1\n", defp[x64]);
+		emit("%s cpucontext,u_fetch,	 1\n", defp[x64]);
+		emit("%s cpucontext,u_readbyte,	 1\n", defp[x64]);
+		emit("%s cpucontext,u_readword,	 1\n", defp[x64]);
+		emit("%s cpucontext,u_writebyte, 1\n", defp[x64]);
+		emit("%s cpucontext,u_writeword, 1\n", defp[x64]);
 		if(cputype == 68010) {
-			emit("__f_readbyte           dd 0\n");
-			emit("__f_readword           dd 0\n");
-			emit("__f_writebyte          dd 0\n");
-			emit("__f_writeword          dd 0\n");
+			emit("%s cpucontext,f_readbyte,	 1\n", defp[x64]);
+			emit("%s cpucontext,f_readword,	 1\n", defp[x64]);
+			emit("%s cpucontext,f_writebyte, 1\n", defp[x64]);
+			emit("%s cpucontext,f_writeword, 1\n", defp[x64]);
 		}
 	/*
 	** CONTEXTINFO_MEM32
@@ -288,17 +480,17 @@ static void gen_variables(void) {
 	** 32-bit memory interface
 	*/
 	} else {
-		emit("__fetch                dd 0\n");
-		emit("__readbus              dd 0\n");
-		emit("__writebus             dd 0\n");
-		emit("__s_fetch              dd 0\n");
-		emit("__s_readbus            dd 0\n");
-		emit("__s_writebus           dd 0\n");
-		emit("__u_fetch              dd 0\n");
-		emit("__u_readbus            dd 0\n");
-		emit("__u_writebus           dd 0\n");
-		emit("__f_readbus            dd 0\n");
-		emit("__f_writebus           dd 0\n");
+		emit("%s cpucontext,fetch,		 1\n", defp[x64]);
+		emit("%s cpucontext,readbus,	 1\n", defp[x64]);
+		emit("%s cpucontext,writebus,	 1\n", defp[x64]);
+		emit("%s cpucontext,s_fetch,	 1\n", defp[x64]);
+		emit("%s cpucontext,s_readbus,	 1\n", defp[x64]);
+		emit("%s cpucontext,s_writebus,	 1\n", defp[x64]);
+		emit("%s cpucontext,u_fetch,	 1\n", defp[x64]);
+		emit("%s cpucontext,u_readbus,	 1\n", defp[x64]);
+		emit("%s cpucontext,u_writebus,	 1\n", defp[x64]);
+		emit("%s cpucontext,f_readbus,	 1\n", defp[x64]);
+		emit("%s cpucontext,f_writebus,	 1\n", defp[x64]);
 	}
 	/*
 	** CONTEXTINFO_COMMON
@@ -309,23 +501,23 @@ static void gen_variables(void) {
 	** __interrupts will be set to 1.
 	*/
 	if(cputype >= 68000) {
-		emit("__resethandler         dd 0\n");
-		emit("__reg:\n");
-		emit("__dreg                 dd 0,0,0,0,0,0,0,0\n");
-		emit("__areg                 dd 0,0,0,0,0,0,0\n");
-		emit("__a7                   dd 0\n");
-		emit("__asp                  dd 0\n");
-		emit("__pc                   dd 0\n");
-		emit("__odometer             dd 0\n");
+		emit("%s cpucontext,resethandler,1\n", defp[x64]);
+		emit("def  cpucontext,reg,		   0\n");
+		emit("defd cpucontext,dreg,		   8\n");
+		emit("defd cpucontext,areg,		   7\n");
+		emit("defd cpucontext,a7,		   1\n");
+		emit("defd cpucontext,asp,		   1\n");
+		emit("defd cpucontext,pc,		   1\n");
+		emit("defd cpucontext,odometer,	   1\n");
 		/* Bit 0 of __interrupts = stopped state */
-		emit("__interrupts           db 0,0,0,0,0,0,0,0\n");
-		emit("__sr                   dw 0\n");
+		emit("defb cpucontext,interrupts,  8\n");
+		emit("defw cpucontext,sr,		   1\n");
 	}
 	/*
 	** CONTEXTINFO_68000SPECIFIC
 	*/
 	if(cputype == 68000) {
-		emit("__contextfiller00      dw 0\n");
+		emit("defw cpucontext,contextfiller00,1\n");
 	}
 	/*
 	** CONTEXTINFO_68010
@@ -333,10 +525,11 @@ static void gen_variables(void) {
 	** Registers used on the 68010 and higher
 	*/
 	if(cputype >= 68010) {
-		emit("__sfc                  db 0\n");
-		emit("__dfc                  db 0\n");
-		emit("__vbr                  dd 0\n");
-		emit("__bkpthandler          dd 0\n");
+		emit("defb cpucontext,sfc,		   1\n");
+		emit("defb cpucontext,dfc,		   1\n");
+		//?? why not emit(".contextfiller01	 resw 1\n");
+		emit("defd cpucontext,vbr,		   1\n");
+		emit("%s cpucontext,bkpthandler, 1\n", defp[x64]);
 	}
 	/*
 	** CONTEXTINFO_68010SPECIFIC
@@ -344,8 +537,8 @@ static void gen_variables(void) {
 	** Registers used only on the 68010
 	*/
 	if(cputype == 68010) {
-		emit("__loopmode             db 0\n");
-		emit("__contextfiller10      db 0,0,0\n");
+		emit("defb cpucontext,loopmode,	   1\n");
+		emit("defb cpucontext,contextfiller10,3\n");
 	}
 	/*
 	** CONTEXTINFO_68020
@@ -360,9 +553,9 @@ static void gen_variables(void) {
 		** not changed:
 		**
 		** 1. In supervisor mode, __a7 contains the supervisor stack
-		**    pointer and __asp contains the user stack pointer.
+		**	  pointer and __asp contains the user stack pointer.
 		** 2. In user mode, __a7 contains the user stack pointer and
-		**    __asp contains the supervisor stack pointer.
+		**	  __asp contains the supervisor stack pointer.
 		**
 		** The only difference is that the "supervisor stack pointer"
 		** can be either ISP or MSP.  __xsp contains whichever stack
@@ -370,99 +563,184 @@ static void gen_variables(void) {
 		**
 		** Here's a table summarizing the above rules:
 		**
-		**   S M | __a7 __asp __xsp
-		**   ----+-----------------
-		**   0 0 |  USP   ISP   MSP
-		**   0 1 |  USP   MSP   ISP
-		**   1 0 |  ISP   USP   MSP
-		**   1 1 |  MSP   USP   ISP
+		**	 S M | __a7 __asp __xsp
+		**	 ----+-----------------
+		**	 0 0 |	USP	  ISP	MSP
+		**	 0 1 |	USP	  MSP	ISP
+		**	 1 0 |	ISP	  USP	MSP
+		**	 1 1 |	MSP	  USP	ISP
 		**
 		** As usual, whenever SR changes, we have to play Stack
 		** Pointer Switcheroo:
 		**
-		**  * If S changes: swap __asp and __a7 (as usual)
-		**  * If M changes:
-		**    - If S=0, swap __xsp and __asp
-		**    - If S=1, swap __xsp and __a7
+		**	* If S changes: swap __asp and __a7 (as usual)
+		**	* If M changes:
+		**	  - If S=0, swap __xsp and __asp
+		**	  - If S=1, swap __xsp and __a7
 		*/
-		emit("__xsp                  dd 0\n");
+		emit("defd cpucontext,xsp, 1\n");
 	}
 /*	align(4);*/
-	emit("contextend:\n");
-	emit("__cycles_needed        dd 0\n");
-	emit("__cycles_leftover      dd 0\n");
-	emit("__fetch_region_start   dd 0\n");/* Fetch region cache */
-	emit("__fetch_region_end     dd 0\n");
-	emit("__xflag                db 0\n");
+	align(8);
+	emit("_%scontext:\n", sourcename);
+	emit("%scontext:\n", sourcename);
+	emit("contextbegin:\n");
+	emit("times cpucontext_size db 0\n");
+	
+	if(x64) {
+		emit("%%define __ctx r13\n");
+		emit("%%define ctx(x) contextbegin + cpucontext_ %%+ x wrt rip\n");
+	} else {
+		emit("%%define __ctx contextbegin\n");
+		emit("%%define ctx(x) contextbegin+cpucontext_ %%+ x\n");
+	}
+	
+	/* Handy defines for easy access */
+	if(cputype <= 68010) {
+		emit("%%define __fetch		  __ctx+cpucontext_fetch\n");
+		emit("%%define __readbyte	  __ctx+cpucontext_readbyte\n");
+		emit("%%define __readword	  __ctx+cpucontext_readword\n");
+		emit("%%define __writebyte	  __ctx+cpucontext_writebyte\n");
+		emit("%%define __writeword	  __ctx+cpucontext_writeword\n");
+		emit("%%define __s_fetch	  __ctx+cpucontext_s_fetch\n");
+		emit("%%define __s_readbyte	  __ctx+cpucontext_s_readbyte\n");
+		emit("%%define __s_readword	  __ctx+cpucontext_s_readword\n");
+		emit("%%define __s_writebyte  __ctx+cpucontext_s_writebyte\n");
+		emit("%%define __s_writeword  __ctx+cpucontext_s_writeword\n");
+		emit("%%define __u_fetch	  __ctx+cpucontext_u_fetch\n");
+		emit("%%define __u_readbyte	  __ctx+cpucontext_u_readbyte\n");
+		emit("%%define __u_readword	  __ctx+cpucontext_u_readword\n");
+		emit("%%define __u_writebyte  __ctx+cpucontext_u_writebyte\n");
+		emit("%%define __u_writeword  __ctx+cpucontext_u_writeword\n");
+		if(cputype == 68010) {
+			emit("%%define __f_readbyte	  __ctx+cpucontext_f_readbyte\n");
+			emit("%%define __f_readword	  __ctx+cpucontext_f_readword\n");
+			emit("%%define __f_writebyte  __ctx+cpucontext_f_writebyte\n");
+			emit("%%define __f_writeword  __ctx+cpucontext_f_writeword\n");
+		}
+	} else {
+		emit("%%define __fetch		  __ctx+cpucontext_fetch\n");
+		emit("%%define __readbus	  __ctx+cpucontext_readbus\n");
+		emit("%%define __writebus	  __ctx+cpucontext_writebus\n");
+		emit("%%define __s_fetch	  __ctx+cpucontext_s_fetch\n");
+		emit("%%define __s_readbus	  __ctx+cpucontext_s_readbus\n");
+		emit("%%define __s_writebus	  __ctx+cpucontext_s_writebus\n");
+		emit("%%define __u_fetch	  __ctx+cpucontext_u_fetch\n");
+		emit("%%define __u_readbus	  __ctx+cpucontext_u_readbus\n");
+		emit("%%define __u_writebus	  __ctx+cpucontext_u_writebus\n");
+		emit("%%define __f_readbus	  __ctx+cpucontext_f_readbus\n");
+		emit("%%define __f_writebus	  __ctx+cpucontext_f_writebus\n");
+	}
+	if(cputype >= 68000) {
+		emit("%%define __resethandler __ctx+cpucontext_resethandler\n");
+		emit("%%define __reg		  __ctx+cpucontext_reg\n");
+		emit("%%define __dreg		  __ctx+cpucontext_dreg\n");
+		emit("%%define __areg		  __ctx+cpucontext_areg\n");
+		emit("%%define __a7			  __ctx+cpucontext_a7\n");
+		emit("%%define __asp		  __ctx+cpucontext_asp\n");
+		emit("%%define __pc			  __ctx+cpucontext_pc\n");
+		emit("%%define __odometer	  __ctx+cpucontext_odometer\n");
+		/* Bit 0 of __interrupts = stopped state */
+		emit("%%define __interrupts	  __ctx+cpucontext_interrupts\n");
+		emit("%%define __sr			  __ctx+cpucontext_sr\n");
+	}
+	if(cputype >= 68010) {
+		emit("%%define __sfc		  __ctx+cpucontext_sfc\n");
+		emit("%%define __dfc		  __ctx+cpucontext_dfc\n");
+		//?? why not emit(".contextfiller01	 resw 1\n");
+		emit("%%define __vbr		  __ctx+cpucontext_vbr\n");
+		emit("%%define __bkpthandler  __ctx+cpucontext_bkpthandler\n");
+	}
+	if(cputype == 68010) {
+		emit("%%define __loopmode	  __ctx+cpucontext_loopmode\n");
+		//emit(".contextfiller10  resb 3\n");
+	}
+	if(cputype >= 68020) {
+		emit("%%define __xsp		  __ctx+cpucontext_xsp\n");
+	}
+	
+	emit("__cycles_needed		 dd 0\n");
+	emit("__cycles_leftover		 dd 0\n");
+	emit("__fetch_region_start	 dd 0\n");	// 68k address, Fetch region cache
+	emit("__fetch_region_end	 dd 0\n");	// 68k address
+	emit("__xflag				 db 0\n");
 	/*
-	**  Format of __execinfo:
-	**  Bit 0:  s680x0exec currently running
-	**  Bit 1:  PC out of bounds
-	**  Bit 2:  Special I/O section
+	**	Format of __execinfo:
+	**	Bit 0:	s680x0exec currently running
+	**	Bit 1:	PC out of bounds
+	**	Bit 2:	Special I/O section
 	**
 	** "Special I/O section" is enabled during group 0 exception
 	** processing, and it means a couple things:
-	**   * Address and bus errors will not be tolerated (the CPU will
-	**     just keel over and die).  Therefore, information such as the
-	**     current PC is not relevant.
-	**   * Registers are not necessarily live.  Since special I/O
-	**     sections are guaranteed not to cause exceptions, this is not a
-	**     problem.
+	**	 * Address and bus errors will not be tolerated (the CPU will
+	**	   just keel over and die).	 Therefore, information such as the
+	**	   current PC is not relevant.
+	**	 * Registers are not necessarily live.	Since special I/O
+	**	   sections are guaranteed not to cause exceptions, this is not a
+	**	   problem.
 	*/
-	emit("__execinfo             db 0\n");
-	emit("__trace_trickybit      db 0\n");/* Pending trace exception */
-	emit("__filler               db 0\n");
-	emit("__io_cycle_counter     dd -1\n");/*always -1 when idle*/
-	emit("__io_fetchbase         dd 0\n");
-	emit("__io_fetchbased_pc     dd 0\n");
-	emit("__access_address       dd 0\n");
+	emit("__execinfo			 db 0\n");
+	emit("__trace_trickybit		 db 0\n");/* Pending trace exception */
+	emit("__filler				 db 0\n");
+	emit("__io_cycle_counter	 dd -1\n");/*always -1 when idle*/
+	emit("__io_fetchbase		 %s 0\n", x64 ? "dq" : "dd");	//	x86 address
+	emit("__io_fetchbased_pc	 %s 0\n", x64 ? "dq" : "dd");	//	x86 address
+	emit("__access_address		 dd 0\n");
 
-emit("save_01				dd 0\n");		// Stef Fix (Gens)
+	emit("save_01				 dd 0\n");		// Stef Fix (Gens)
 
 }
 
 /* Prepare to leave into the cold, dark world of compiled C code */
 static void airlock_exit(void) {
-	emit("mov [__io_cycle_counter],edi\n");
-	emit("mov [__io_fetchbase],ebp\n");
-	emit("mov [__io_fetchbased_pc],esi\n");
-	emit("push ebx\n");
-	emit("push eax\n");
+	emit("mov [__io_cycle_counter RIP],edi\n");
+	emit("mov [__io_fetchbase RIP],xBP\n");
+	emit("mov [__io_fetchbased_pc RIP],xSI\n");
+	emit("push xBX\n");
+	emit("push xAX\n");
+	if(x64) {
+		emit("push r12\n");
+		emit("push r13\n");
+	}
 }
 
 /* Prepare to return to the warm fuzzy world of assembly code
 ** (where everybody knows your name) */
 static void airlock_enter(void) {
-	emit("pop eax\n");
-	emit("pop ebx\n");
-	emit("mov edi,[__io_cycle_counter]\n");
-	emit("mov ebp,[__io_fetchbase]\n");
-	emit("mov esi,[__io_fetchbased_pc]\n");
+	if(x64) {
+		emit("pop r13\n");
+		emit("pop r12\n");
+	}
+	emit("pop xAX\n");
+	emit("pop xBX\n");
+	emit("mov edi,[__io_cycle_counter RIP]\n");
+	emit("mov xBP,[__io_fetchbase RIP]\n");
+	emit("mov xSI,[__io_fetchbased_pc RIP]\n");
 }
 
-enum { airlock_stacksize = 8 };
+#define airlock_stacksize (x64 ? 4*8 : 2*4)
 
 static void cache_ccr(void) {
-	emit("mov al,[__sr]\n");    /* read CCR -> AL */                 /* ????????000XNZVC */
-	emit("mov ah,al\n");        /* copy to AH */                     /* 000XNZVC000XNZVC */
-	emit("and ax,0C10h\n");     /* isolate NZ...X */                 /* 0000NZ00000X0000 */
-	emit("shl ah,3\n");       /* put NZ almost where we want it */   /* 0NZ00000000X0000 */
-	emit("shr al,4\n");         /* shift X flag into bit 0 */        /* 0NZ000000000000X */
-	emit("mov [__xflag],al\n"); /* store X flag */                   /* 0NZ000000000000X al -> xflag */
-	emit("mov al,[__sr]\n");    /* read CCR -> AL again */           /* 0NZ00000000XNZVC */
-	emit("and al,3\n");         /* isolate VC */                     /* 0NZ00000000000VC */
-	emit("shr al,1\n");         /* just V */                         /* 0NZ000000000000V carry */
-	emit("adc ah,ah\n");        /* append C to rest of flags */      /* NZ00000C0000000V */
+	emit("mov al,[__sr]\n");		/* read CCR -> AL */				 /* ????????000XNZVC */
+	emit("mov ah,al\n");			/* copy to AH */					 /* 000XNZVC000XNZVC */
+	emit("and ax,0C10h\n");			/* isolate NZ...X */				 /* 0000NZ00000X0000 */
+	emit("shl ah,3\n");				/* put NZ almost where we want it */   /* 0NZ00000000X0000 */
+	emit("shr al,4\n");				/* shift X flag into bit 0 */		 /* 0NZ000000000000X */
+	emit("mov [__xflag RIP],al\n"); /* store X flag */					 /* 0NZ000000000000X al -> xflag */
+	emit("mov al,[__sr]\n");		/* read CCR -> AL again */			 /* 0NZ00000000XNZVC */
+	emit("and al,3\n");				/* isolate VC */					 /* 0NZ00000000000VC */
+	emit("shr al,1\n");				/* just V */						 /* 0NZ000000000000V carry */
+	emit("adc ah,ah\n");			/* append C to rest of flags */		 /* NZ00000C0000000V */
 }
 
 static void writeback_ccr(void) {
-	emit("shr ah,1\n");         /* C flag -> x86 carry */            /* 0NZ?????0000000V carry */
-	emit("adc ax,ax\n");        /* append to V flag */               /* NZ?????0000000VC */
-	emit("and ax,0C003h\n");    /* isolate NZ.......VC */            /* NZ000000000000VC */
-	emit("or ah,[__xflag]\n");  /* load X flag */                    /* NZ00000X000000VC */
-	emit("ror ah,4\n");         /* now we have XNZ....VC */          /* 000XNZ00000000VC */
-	emit("or al,ah\n");         /* OR them together */               /* 000XNZ00000XNZVC */
-	emit("mov [__sr],al\n");    /* store the result */               /* 000XNZ00000XNZVC al -> sr */
+	emit("shr ah,1\n");				/* C flag -> x86 carry */			 /* 0NZ?????0000000V carry */
+	emit("adc ax,ax\n");			/* append to V flag */				 /* NZ?????0000000VC */
+	emit("and ax,0C003h\n");		/* isolate NZ.......VC */			 /* NZ000000000000VC */
+	emit("or ah,[__xflag RIP]\n");	/* load X flag */					 /* NZ00000X000000VC */
+	emit("ror ah,4\n");				/* now we have XNZ....VC */			 /* 000XNZ00000000VC */
+	emit("or al,ah\n");				/* OR them together */				 /* 000XNZ00000XNZVC */
+	emit("mov [__sr],al\n");		/* store the result */				 /* 000XNZ00000XNZVC al -> sr */
 }
 
 /*
@@ -471,8 +749,8 @@ static void writeback_ccr(void) {
 ** enough to make it positive.
 */
 static void force_context_switch(void) {
-	emit("sub edi,[__cycles_needed]\n");
-	emit("mov dword[__cycles_needed],0\n");
+	emit("sub edi,[__cycles_needed RIP]\n");
+	emit("mov dword[__cycles_needed RIP],0\n");
 }
 
 /*
@@ -481,7 +759,7 @@ static void force_context_switch(void) {
 */
 static void force_trickybit_process(void) {
 	emit("inc edi\n");
-	emit("add [__cycles_leftover],edi\n");
+	emit("add [__cycles_leftover RIP],edi\n");
 	emit("or edi,byte -1\n");/* smaller than a mov */
 }
 
@@ -502,125 +780,186 @@ static void copy_memory_map(char *map, char *reg) {
 		emit("mov %s,[__%s_writeword]\n", reg, map);
 		emit("mov [__writeword],%s\n", reg);
 	} else {
-		emit("mov %s,[__%s_readbus]\n"  , reg, map);
-		emit("mov [__readbus],%s\n"  , reg);
+		emit("mov %s,[__%s_readbus]\n"	, reg, map);
+		emit("mov [__readbus],%s\n"	 , reg);
 		emit("mov %s,[__%s_writebus]\n" , reg, map);
 		emit("mov [__writebus],%s\n" , reg);
 	}
 }
 
+/* 16 byte align the stack */
+void align_stack(int bytes, char *reg[]) {
+	if(stackalign) {
+		if(x64) {
+			emit("mov r8,rsp\n");
+			emit("and r8,byte 0xF\n");
+			emit("sub rsp,byte 16\n");
+			emit("sub rsp,r8\n");
+			emit("mov [rsp],r8b\n");
+		} else {
+			if(use_stack) {
+				bytes = 16 - bytes&0xF;
+				if(bytes == 0)
+					bytes = 16;
+			} else {
+				bytes = 16;
+			}
+			emit("mov %s,esp\n", reg[4]);
+			emit("and %s,byte 0xF\n", reg[4]);
+			emit("sub esp,byte %d\n", bytes);
+			emit("sub esp,%s\n", reg[4]);
+			emit("mov [esp],%s\n", reg[1]);
+		}
+	}
+}
+		
+/* restore stack after alignment */
+void restore_stack(int bytes, char *reg[]){
+	if(x64) {
+		if(stackalign) {
+			emit("movzx r8,byte [rsp]\n");
+			emit("add rsp,byte 0x10\n");
+			emit("add rsp,r8\n");
+		}
+	} else {
+		if(stackalign == 0)
+			emit("add esp, byte %d\n", bytes);
+		else {
+			int offset = 0;
+			if(use_stack) {
+				offset = bytes;
+				bytes = 16 - bytes&0xF;
+				if(bytes == 0)
+					bytes = 16;
+			} else {
+				bytes = 16;
+			}
+			emit("movzx %s,byte [esp+%d]\n", reg[4], offset);
+			emit("add esp,byte %d\n", bytes + offset);
+			emit("add esp,%s\n", reg[4]);
+		}
+	}
+}
+		
 /***************************************************************************/
 
 static void gen_interface(void) {
+	int sz;
+
 	emit("section .text\n");
-	emit("bits 32\n");
+	emit("bits %d\n", x64 ? 64 : 32);
 	emit("top:\n");
 
 /***************************************************************************/
 /*
-**  s680x0init()
+**	s680x0init()
 **
-**  Entry: Nothing
-**  Exit:  Zero
+**	Entry: Nothing
+**	Exit:  Zero
 **
-**  This must be called before anything else.  It decompresses the main jump
-**  table (and loop info, in the case of the 68010).
+**	This must be called before anything else.  It decompresses the main jump
+**	table (and loop info, in the case of the 68010).
 */
 	begin_source_proc("init");
 
-	emit("pushad\n");
-	emit("mov edi,__jmptbl\n");
-	emit("mov esi,__jmptblcomp\n");
+	preserve(rBP | rDI | rSI | rBX | rCX | rDX);
+	emit("lea xDI,[__jmptbl RIP]\n");
+	emit("lea xSI,[__jmptblcomp RIP]\n");
 	if(cputype == 68010) {
-		emit("mov ebx,__looptbl\n");
+		emit("lea xBX,[__looptbl RIP]\n");
 	}
+	emit("lea xDX,[top RIP]\n");
+	if(x64)
+		emit("lea r8,[__jmptbl+65536*PTRSIZE wrt rip]\n");
 	emit(".decomp:\n");
 	emit("lodsd\n");
 	emit("mov ecx,eax\n");
 	emit("and eax,0FFFFFFh\n");
 	emit("shr ecx,24\n");
-	emit("add eax,top\n");
+	emit("add xAX,xDX\n");
 	emit("inc ecx\n");
 	if(cputype == 68010) {
 		emit("mov ebp,ecx\n");
 	}
 	emit(".jloop:\n");
-	emit("mov [edi],eax\n");
-	emit("add edi,byte 4\n");
+	emit("mov [xDI],xAX\n");
+	emit("add xDI,byte PTRSIZE\n");
 	emit("dec ecx\n");
 	emit("jnz short .jloop\n");
 	if(cputype == 68010) {
 		emit("lodsb\n");
 		emit(".lloop:\n");
-		emit("mov [ebx],al\n");
-		emit("inc ebx\n");
+		emit("mov [xBX],al\n");
+		emit("inc xBX\n");
 		emit("dec ebp\n");
 		emit("jnz short .lloop\n");
 	}
-	emit("cmp edi,__jmptbl+262144\n");
+	if(x64) emit("cmp rdi,r8\n");
+	else	emit("cmp edi,__jmptbl+65536*PTRSIZE\n");
 	emit("jne short .decomp\n");
 
-	emit("popad\n");
+	restore(rBP | rDI | rSI | rBX | rCX | rDX);
 	emit("xor eax,eax\n");
 	emit("ret\n");
 
 /***************************************************************************/
 /*
-**  s680x0exec(cycles)
+**	s680x0exec(cycles)
 **
-**  Entry: EAX = # cycles to execute
-**  Exit:  80000000h:  success
-**         80000001h:  PC out of range
-**         80000002h:  unsupported stack frame
-**         FFFFFFFFh:  CPU is dead because of a double fault
-**       < 80000000h:  invalid instruction = address of invalid instr.
+**	Entry: # cycles to execute in EAX(x86), RCX(win64), RDI(amd64)
+**	Exit:  80000000h:  success
+**		   80000001h:  PC out of range
+**		   80000002h:  unsupported stack frame
+**		   FFFFFFFFh:  CPU is dead because of a double fault
+**		 < 80000000h:  invalid instruction = address of invalid instr.
 */
 	begin_source_proc("exec");
 
-	if(use_stack) emit("mov eax,[esp+4]\n");
+	if(!x64 && use_stack) emit("mov eax,[xSP+4]\n");
+	else if(x64)		  emit("mov rax,%s\n", REGARG1);
 
 	/*
 	** Check for stopped and double-faulted states.
 	*/
-	emit("test byte[__interrupts],1\n");
+	emit("test byte[ctx(interrupts)],1\n");
 	emit("jz .notstopped\n");
-	emit("test byte[__pc],1\n");
+	emit("test byte[ctx(pc)],1\n");
 	emit("jz .notfaulted\n");
 	emit("or eax,byte -1\n");
 	emit("ret\n");
 	emit(".notfaulted:\n");
-	emit("add [__odometer],eax\n");
+	emit("add [ctx(odometer)],eax\n");
 	emit("mov eax,80000000h\n");
 	emit("ret\n");
 	emit(".notstopped:\n");
 
-	emit("push ebp\n");
-	emit("push ebx\n");
-	emit("push ecx\n");
-	emit("push edx\n");
-	emit("push esi\n");
-	emit("push edi\n");
+	preserve(rBP | rBX | rCX | rDX | rSI | rDI | r12 | r13);
 
-	emit("mov [__cycles_needed],eax\n");
+	if(x64) {
+		emit("lea r12,[__jmptbl wrt rip]\n");
+		emit("lea r13,[contextbegin wrt rip]\n");
+	}
+	
+	emit("mov [__cycles_needed RIP],eax\n");
 	emit("mov edi,eax\n");/* store # of cycles to execute */
 	emit("dec edi\n");
 
 	emit("xor ebx,ebx\n");
 	emit("mov esi,[__pc]\n");
 	cache_ccr();
-	emit("xor ebp,ebp\n");
-	emit("mov byte[__execinfo],1\n");
+	emit("xor xBP,xBP\n");
+	emit("mov byte[__execinfo RIP],1\n");
 
 	/*
 	** Force an uncached re-base.
 	** This fulfills the "Entry to s680x0exec()" case.
 	*/
 	emit("call basefunction\n");
-	emit("add esi,ebp\n");
-	emit("test byte[__execinfo],2\n"); /* Check for PC out of bounds */
+	emit("add xSI,xBP\n");
+	emit("test byte[__execinfo RIP],2\n"); /* Check for PC out of bounds */
 	emit("jnz near exec_bounderror\n");
 
-	emit("mov dword[__cycles_leftover],0\n");/* an extra precaution */
+	emit("mov dword[__cycles_leftover RIP],0\n");/* an extra precaution */
 
 	/* PPL and Trace checkpoint */
 	emit("exec_checkpoint:\n");
@@ -630,7 +969,7 @@ static void gen_interface(void) {
 	emit("mov cl,[__sr+1]\n");
 	emit("and ecx,byte 7\n");
 	emit("inc ecx\n");
-	emit("mov ch,[__interrupts]\n");
+	emit("mov ch,[ctx(interrupts)]\n");
 	emit("or ch,ch\n");
 	emit("js short .yesint\n");
 	emit("shr ch,cl\n");
@@ -639,17 +978,17 @@ static void gen_interface(void) {
 	emit("call flush_interrupts\n");
 	/* Force an uncached re-base */
 	emit("call basefunction\n");
-	emit("add esi,ebp\n");
-	emit("test byte[__execinfo],2\n"); /* Check for PC out of bounds */
+	emit("add xSI,xBP\n");
+	emit("test byte[__execinfo RIP],2\n"); /* Check for PC out of bounds */
 	emit("jnz near exec_bounderror\n");
 	emit(".noint:\n");
 
 	/*
 	** If the SR Trace flag is set, generate a pending trace exception.
 	*/
-	emit("mov ch,[__sr+1]\n");
+	emit("mov ch,[ctx(sr+1)]\n");
 	emit("and ch,80h\n"); /* isolate trace flag */
-	emit("mov [__trace_trickybit],ch\n");
+	emit("mov [__trace_trickybit RIP],ch\n");
 	emit("jz short execloop\n");
 	/*
 	** Activate the tricky bit processor.
@@ -667,9 +1006,10 @@ static void gen_interface(void) {
 
 	emit("execloop:\n");
 /*	emit("xor ebx,ebx\n");suffice to say, bits 16-31 should be zero... */
-	emit("mov bx,[esi]\n");
-	emit("add esi,byte 2\n");
-	emit("jmp dword[__jmptbl+ebx*4]\n");
+	emit("movzx xBX,word[xSI]\n");
+	emit("add xSI,byte 2\n");
+	if(x64) emit("jmp qword[r12+rbx*8]\n");
+	else	emit("jmp dword[__jmptbl+ebx*4]\n");
 	/* Traditional loop - used when hog mode is off */
 	if(!hog) {
 		emit("execend:\n");
@@ -681,7 +1021,7 @@ static void gen_interface(void) {
 	** Tricky Bit Processor
 	*/
 	/* Look for trace tricky bit */
-	emit("cmp byte[__trace_trickybit],0\n");
+	emit("cmp byte[__trace_trickybit RIP],0\n");
 	emit("je short execquit_notrace\n");
 	/* Generate trace exception */
 	emit("mov edx,24h\n");
@@ -692,14 +1032,14 @@ static void gen_interface(void) {
 	emit("execquit_notrace:\n");
 
 	/*
-	** Look for pending interrupts that exceed the current PPL.  These
+	** Look for pending interrupts that exceed the current PPL.	 These
 	** are higher priority and are therefore processed last (the ISR will
 	** end up getting control).
 	*/
 	emit("mov cl,[__sr+1]\n");
 	emit("and ecx,byte 7\n");
 	emit("inc ecx\n");
-	emit("mov ch,[__interrupts]\n");
+	emit("mov ch,[ctx(interrupts)]\n");
 	emit("or ch,ch\n");
 	emit("js short execquit_yesinterrupt\n");
 	emit("shr ch,cl\n");
@@ -711,8 +1051,8 @@ static void gen_interface(void) {
 	** This fulfills the "Hardware interrupt" case.
 	*/
 	emit("call basefunction\n");
-	emit("add esi,ebp\n");
-	emit("test byte[__execinfo],2\n"); /* Check for PC out of bounds */
+	emit("add xSI,xBP\n");
+	emit("test byte[__execinfo RIP],2\n"); /* Check for PC out of bounds */
 	emit("jnz short exec_bounderror\n");
 	emit("execquit_nointerrupt:\n");
 
@@ -720,26 +1060,26 @@ static void gen_interface(void) {
 	** Incorporate leftover cycles (if any) and see if we should keep
 	** running.
 	*/
-	emit("add edi,[__cycles_leftover]\n");
-	emit("mov dword[__cycles_leftover],0\n");
-	emit("jns short execloop\n");
+	emit("add edi,[__cycles_leftover RIP]\n");
+	emit("mov dword[__cycles_leftover RIP],0\n");
+	emit("jns %s execloop\n", x64 ? "near" : "short");
 
 	/* Leave s680x0exec with "Success" code. */
 	emit("mov ecx,80000000h\n");
 
 	/*
-	** Exit the s680x0exec routine.  By this time the return code should
+	** Exit the s680x0exec routine.	 By this time the return code should
 	** already be in ecx.
 	*/
 	emit("execexit:\n");
-	emit("sub esi,ebp\n");
+	emit("sub xSI,xBP\n");
 	writeback_ccr();
 	emit("mov [__pc],esi\n");
 	emit("inc edi\n");
-	emit("mov edx,[__cycles_needed]\n");
+	emit("mov edx,[__cycles_needed RIP]\n");
 	emit("sub edx,edi\n");
 	emit("add [__odometer],edx\n");
-	emit("mov byte[__execinfo],0\n");
+	emit("mov byte[__execinfo RIP],0\n");
 
 	/*
 	** Remember: __io_cycle_counter is always -1 when idle!
@@ -747,16 +1087,11 @@ static void gen_interface(void) {
 	** This prevents us from having to check __execinfo during the
 	** readOdometer / tripOdometer calls.
 	*/
-	emit("mov dword[__cycles_needed],0\n");
-	emit("mov dword[__io_cycle_counter],-1\n");
+	emit("mov dword[__cycles_needed RIP],0\n");
+	emit("mov dword[__io_cycle_counter RIP],-1\n");
 
 	emit("mov eax,ecx\n");/* return code */
-	emit("pop edi\n");
-	emit("pop esi\n");
-	emit("pop edx\n");
-	emit("pop ecx\n");
-	emit("pop ebx\n");
-	emit("pop ebp\n");
+	restore(rBP | rBX | rCX | rDX | rSI | rDI | r12 | r13);
 	emit("ret\n");
 
 	/*
@@ -770,9 +1105,9 @@ static void gen_interface(void) {
 	** Invalid instruction handler
 	*/
 	emit("invalidins:\n");
-	emit("sub esi,byte 2\n");  /* back up one word */
-	emit("mov ecx,esi\n");/* get address in ecx */
-	emit("sub ecx,ebp\n");/* subtract base */
+	emit("sub xSI,byte 2\n");  /* back up one word */
+	emit("mov xCX,xSI\n");/* get address in ecx */
+	emit("sub xCX,xBP\n");/* subtract base */
 	maskaddress("ecx");
 	if(addressbits == 32) {
 		emit("and ecx,7FFFFFFFh\n");
@@ -782,28 +1117,33 @@ static void gen_interface(void) {
 
 /***************************************************************************/
 /*
-**  s680x0reset()
+**	s680x0reset()
 **
-**  Entry: Nothing
-**  Exit:  0 on success
-**         1 on failure:
-**           * if there's no Supervisor Program entry for address 0
-**           * if s680x0exec() is active
-**        -1 on double fault
+**	Entry: Nothing
+**	Exit:  0 on success
+**		   1 on failure:
+**			 * if there's no Supervisor Program entry for address 0
+**			 * if s680x0exec() is active
+**		  -1 on double fault
 */
 	begin_source_proc("reset");
 
+	preserve(r13);
+	
+	if(x64)
+		emit("lea r13,[contextbegin wrt rip]\n");
+	
 	emit("mov eax,1\n");
-	emit("test [__execinfo],al\n"); /* Ensure s680x0exec() inactive */
+	emit("test [__execinfo RIP],al\n"); /* Ensure s680x0exec() inactive */
 	emit("jnz near .return\n");
-	emit("cmp dword[__s_fetch],0\n");
+	emit("cmp PTR[__s_fetch],0\n");
 	emit("je near .return\n");
 	emit("dec eax\n");
-	emit("mov [__execinfo],al\n");
-	emit("sub eax,byte 16\n");
+	emit("mov [__execinfo RIP],al\n");
+	emit("sub xAX,byte 16\n");
 	emit(".gp:\n");
-	emit("mov dword[__reg+64+eax*4],0\n");
-	emit("inc eax\n");
+	emit("mov dword[__reg+64+xAX*4],0\n");
+	emit("inc xAX\n");
 	emit("jnz short .gp\n");
 	emit("mov [__asp],eax\n");
 	if(cputype >= 68020) emit("mov [__xsp],eax\n");
@@ -816,25 +1156,24 @@ static void gen_interface(void) {
 	}
 	if(cputype == 68010) {
 		emit("mov [__loopmode],al\n");
- 	}
+	}
 	/* Copy supervisor address space information */
-	copy_memory_map("s", "eax");
+	copy_memory_map("s", x64rax[x64]);	// copy_memory_map("s", "eax");
 	/* Generate Supervisor Program Space reads to get the initial PC and
 	** SSP/ISP */
 	emit("mov eax,1\n"); /* assume failure */
 	emit("mov [__pc],eax\n");
 	emit("mov [__interrupts],al\n");
-	emit("push esi\n");
-	emit("push ebp\n");
+	preserve(rSI | rBP);
 	emit("xor esi,esi\n");
 	emit("call basefunction\n");/* will preserve eax */
-	emit("test byte[__execinfo],2\n");
+	emit("test byte[__execinfo RIP],2\n");
 	emit("jnz short .exit\n");
-	emit("add esi,ebp\n");
-	emit("mov eax,[esi]\n");
+	emit("add xSI,xBP\n");
+	emit("mov eax,[xSI]\n");
 	emit("rol eax,16\n");
 	emit("mov [__a7],eax\n");
-	emit("mov eax,[esi+4]\n");
+	emit("mov eax,[xSI+4]\n");
 	emit("rol eax,16\n");
 	emit("mov [__pc],eax\n");
 	/* An address error here will cause a double fault */
@@ -842,27 +1181,34 @@ static void gen_interface(void) {
 	emit("mov [__interrupts],al\n");
 	emit("neg eax\n"); /* -1 on double fault, 0 on success */
 	emit(".exit:\n");
-	emit("pop ebp\n");
-	emit("pop esi\n");
+	restore(rSI | rBP);
 	emit(".return:\n");
+	restore(r13);
 	emit("ret\n");
 
 /***************************************************************************/
 /*
-**  s680x0interrupt(level, vector)
+**	s680x0interrupt(level, vector)
 **
-**  Entry: EAX = interrupt level
-**         EDX = vector (-1 for auto, -2 for spurious)
-**  Exit:  EAX = 0 on success
-**               1 on failure, previous vector exists
-**               2 on invalid input
+**	Entry: EAX(x86), RCX(win64), RDI(amd64)
+**			 interrupt level
+**		   EDX(x86), RDX(win64), RSI(amd64)
+**			 vector (-1 for auto, -2 for spurious)
+**	Exit:  EAX = 0 on success
+**				 1 on failure, previous vector exists
+**				 2 on invalid input
 */
 	begin_source_proc("interrupt");
 
-	emit("push edx\n");
-	if(use_stack) {
-		emit("mov eax,[esp+8]\n");  /* eax = level  */
-		emit("mov edx,[esp+12]\n"); /* edx = vector */
+	sz = preserve(rDX | r13);
+	if(!x64 && use_stack) {
+		emit("mov eax,[xSP+%d]\n", sz + 4);	 /* eax = level	 */
+		emit("mov edx,[xSP+%d]\n", sz + 8); /* edx = vector */
+	} else if(x64) {
+		emit("mov rax,%s\n", REGARG1);
+		if(IS_AMD64)
+			emit("mov rdx,%s\n", REGARG2);
+		emit("lea r13,[contextbegin wrt rip]\n");
 	}
 	/*
 	** Verify parameters.
@@ -889,58 +1235,58 @@ static void gen_interface(void) {
 	** Test to see if this interrupt level is already pending.
 	** If it is, return with failure.
 	*/
-	emit("push ecx\n");
+	preserve(rCX);
 	emit("mov cl,al\n");
 	emit("mov ah,1\n");
 	emit("shl ah,cl\n");
-	emit("pop ecx\n");
-	emit("test [__interrupts],ah\n");
+	restore(rCX);
+	emit("test [ctx(interrupts)],ah\n");
 	emit("jnz .failure\n");
 	/*
 	** Commit the given interrupt and vector number.
 	*/
-	emit("or [__interrupts],ah\n");
+	emit("or [ctx(interrupts)],ah\n");
 	emit("mov ah,0\n");
-	emit("mov [__interrupts+eax],dl\n");
-	emit("and byte[__interrupts],0FEh\n");
+	emit("mov [__interrupts+xAX],dl\n");
+	emit("and byte[ctx(interrupts)],0FEh\n");
 	/*
 	** Notify the tricky bit handler.  If we're doing this outside of
 	** s680x0exec(), then the notification will have no effect, because
 	** __io_cycle_counter is always -1 when idle.
 	*/
-	emit("mov edx,[__io_cycle_counter]\n");
+	emit("mov edx,[__io_cycle_counter RIP]\n");
 	emit("inc edx\n");
-	emit("add [__cycles_leftover],edx\n");
-	emit("mov dword[__io_cycle_counter],-1\n");
+	emit("add [__cycles_leftover RIP],edx\n");
+	emit("mov dword[__io_cycle_counter RIP],-1\n");
 	/*
 	** Success (0)
 	*/
-	emit("pop edx\n");
+	restore(rDX | r13);
 	emit("xor eax,eax\n");
 	emit("ret\n");
 	/*
 	** Failure (1)
 	*/
 	emit(".failure:\n");
-	emit("pop edx\n");
+	restore(rDX);
 	emit("mov eax,1\n");
 	emit("ret\n");
 	/*
 	** Bad input (2)
 	*/
 	emit(".badinput:\n");
-	emit("pop edx\n");
+	restore(rDX);
 	emit("mov eax,2\n");
 	emit("ret\n");
 
 /***************************************************************************/
 /*
-**  s680x0flushInterrupts()
+**	s680x0flushInterrupts()
 **
-**  Flushes all pending interrupts.
+**	Flushes all pending interrupts.
 **
-**  Entry: Nothing
-**  Exit:  Nothing
+**	Entry: Nothing
+**	Exit:  Nothing
 */
 	begin_source_proc("flushInterrupts");
 
@@ -948,10 +1294,12 @@ static void gen_interface(void) {
 	** If s680x0exec() is already running, then the interrupts are about
 	** to get flushed anyway.  So ignore this call.
 	*/
-	emit("test byte[__execinfo],1\n");
+	emit("test byte[__execinfo RIP],1\n");
 	emit("jnz .noflush\n");
 	/* Make registers "live" */
-	emit("pushad\n");
+	pushad();
+	if(x64)
+		emit("lea r13,[contextbegin wrt rip]\n");
 	emit("mov esi,[__pc]\n");
 	emit("xor ebp,ebp\n");
 	cache_ccr();
@@ -960,233 +1308,245 @@ static void gen_interface(void) {
 	emit("sub [__odometer],edi\n"); /* edi will be <= 0 here */
 	emit("mov [__pc],esi\n"); /* PC guaranteed unbased */
 	writeback_ccr();
-	emit("popad\n");
+	popad();
 	emit(".noflush:\n");
 	emit("ret\n");
 
 /***************************************************************************/
 /*
-**  s680x0GetContextSize()
+**	s680x0GetContextSize()
 **
-**  Entry: Nothing
-**  Exit:  Size of context array (in bytes)
+**	Entry: Nothing
+**	Exit:  Size of context array (in bytes)
 */
 	begin_source_proc("GetContextSize");
 
-	emit("mov eax,contextend-contextbegin\n");
+	emit("mov eax,cpucontext_size\n");
 	emit("ret\n");
 
 /***************************************************************************/
 /*
-**  s680x0GetContext(context)
+**	s680x0GetContext(context)
 **
-**  Entry: Address of context in EAX
-**  Exit:  Nothing
+**	Entry: Address of context in EAX(x86), RCX(win64), RDI(amd64)
+**	Exit:  Nothing
 */
 	begin_source_proc("GetContext");
 
-	emit("push edx\n");
-	emit("push edi\n");
-	if(use_stack) emit("mov edi,[esp+12]\n");
-	else          emit("mov edi,eax\n");
+	sz = preserve(rDX | rDI);
+	if(!x64 && use_stack) emit("mov edi,[xSP+%d]\n", sz + 4);
+	else if(!IS_AMD64)	  emit("mov xDI,%s\n", REGARG1);
 	emit("%%assign i 0\n");
-	emit("%%rep ((contextend-contextbegin) / 8)\n");
-	emit("  mov eax,[contextbegin+i+0]\n");
-	emit("  mov edx,[contextbegin+i+4]\n");
-	emit("  mov [edi+i+0],eax\n");
-	emit("  mov [edi+i+4],edx\n");
+	emit("%%rep (cpucontext_size / 8)\n");
+	if(x64){
+		emit("	mov rax,[contextbegin+i+0 wrt rip]\n");
+		emit("	mov [rdi+i+0],rax\n");
+	} else {
+		emit("	mov eax,[contextbegin+i+0]\n");
+		emit("	mov edx,[contextbegin+i+4]\n");
+		emit("	mov [edi+i+0],eax\n");
+		emit("	mov [edi+i+4],edx\n");
+	}
 	emit("%%assign i i+8\n");
 	emit("%%endrep\n");
-	emit("%%if ((contextend-contextbegin) %% 8)!=0\n");
-	emit("  mov eax,[contextbegin+i+0]\n");
-	emit("  mov [edi+i+0],eax\n");
+	emit("%%if (cpucontext_size %% 8)!=0\n");
+	emit("	mov eax,[contextbegin+i+0 RIP]\n");
+	emit("	mov [xDI+i+0],eax\n");
 	emit("%%endif\n");
-	emit("pop edi\n");
-	emit("pop edx\n");
+	restore(rDX | rDI);
 	emit("xor eax,eax\n");
 	emit("ret\n");
 
 /***************************************************************************/
 /*
-**  s680x0SetContext(context)
+**	s680x0SetContext(context)
 **
-**  Entry: Address of context in EAX
-**  Exit:  Nothing
+**	Entry: Address of context in EAX(x86), RCX(win64), RDI(amd64)
+**	Exit:  Nothing
 */
 	begin_source_proc("SetContext");
 
-	emit("push edx\n");
-	emit("push esi\n");
-	if(use_stack) emit("mov esi,[esp+12]\n");
-	else          emit("mov esi,eax\n");
+	sz = preserve(rDX | rSI);
+	if(!x64 && use_stack) emit("mov esi,[xSP+%d]\n", sz + 4);
+	else				  emit("mov xSI,%s\n", REGARG1);
 	emit("%%assign i 0\n");
-	emit("%%rep ((contextend-contextbegin) / 8)\n");
-	emit("  mov eax,[esi+i+0]\n");
-	emit("  mov edx,[esi+i+4]\n");
-	emit("  mov [contextbegin+i+0],eax\n");
-	emit("  mov [contextbegin+i+4],edx\n");
+	emit("%%rep (cpucontext_size / 8)\n");
+	if(x64) {
+		emit("	mov rax,[rsi+i+0]\n");
+		emit("	mov [contextbegin+i+0 wrt rip],rax\n");
+	} else {
+		emit("	mov eax,[esi+i+0]\n");
+		emit("	mov edx,[esi+i+4]\n");
+		emit("	mov [contextbegin+i+0],eax\n");
+		emit("	mov [contextbegin+i+4],edx\n");
+	}
 	emit("%%assign i i+8\n");
 	emit("%%endrep\n");
-	emit("%%if ((contextend-contextbegin) %% 8)!=0\n");
-	emit("  mov eax,[esi+i+0]\n");
-	emit("  mov [contextbegin+i+0],eax\n");
+	emit("%%if (cpucontext_size %% 8)!=0\n");
+	emit("	mov eax,[xSI+i+0]\n");
+	emit("	mov [contextbegin+i+0 RIP],eax\n");
 	emit("%%endif\n");
-	emit("pop esi\n");
-	emit("pop edx\n");
+	restore(rDX | rSI);
 	emit("xor eax,eax\n");
 	emit("ret\n");
 
 /***************************************************************************/
 /*
-**  s680x0fetch(address)
+**	s680x0fetch(address)
 **
-**  (Will need to be rewritten to handle function codes)
+**	(Will need to be rewritten to handle function codes)
 **
-**  Reads a word from memory using the _supervisor_ fetch map.
-**  Entry: Address in EAX
-**  Exit:  The fetched word (or -1 if the address was invalid)
+**	Reads a word from memory using the _supervisor_ fetch map.
+**	Entry: Address in EAX(x86), RCX(win64), RDI(amd64)
+**	Exit:  The fetched word (or -1 if the address was invalid)
 */
 	begin_source_proc("fetch");
 
-	if(use_stack) emit("mov eax,[esp+4]\n");
-	emit("push ebx\n");
-	emit("push esi\n");
-	emit("push edi\n");/* can be destroyed by rebase */
-	emit("push ebp\n");
-	emit("push dword[__fetch]\n");
-	emit("mov ebx,[__s_fetch]\n");
-	emit("mov [__fetch],ebx\n");
+	if(!x64 && use_stack) emit("mov eax,[xSP+4]\n");
+	else if(x64)		  emit("mov rax,%s\n", REGARG1);
+	
+	preserve(rBX | rSI | rDI | rBP | r13); /* DI can be destroyed by rebase */
+	if(x64)
+		emit("lea r13,[contextbegin wrt rip]\n");
+	
+	emit("push PTR[__fetch]\n");
+	emit("mov xBX,[__s_fetch]\n");
+	emit("mov [__fetch],xBX\n");
 	/* Must save the fetch region cache as well */
-	emit("push dword[__fetch_region_start]\n");
-	emit("push dword[__fetch_region_end]\n");
+	if(x64) {
+		emit("push qword[__fetch_region_start RIP]\n");
+	} else {
+		emit("push dword[__fetch_region_start]\n");
+		emit("push dword[__fetch_region_end]\n");
+	}
 	/* and __execinfo */
-	emit("mov bl,[__execinfo]\n");
-	emit("push ebx\n");
+	emit("mov bl,[__execinfo RIP]\n");
+	emit("push xBX\n");
 
 	emit("xor ebp,ebp\n");
 	emit("mov esi,eax\n");
-	emit("and byte[__execinfo],0FDh\n");
+	emit("and byte[__execinfo RIP],0FDh\n");
 	/* Force re-base */
 	emit("call basefunction\n");
-	emit("test byte[__execinfo],2\n");
+	emit("test byte[__execinfo RIP],2\n");
 	emit("mov eax,-1\n");
 	emit("jnz short .badfetch\n");
-	emit("add esi,ebp\n");
+	emit("add xSI,xBP\n");
 	emit("inc eax\n"); /* make eax zero */
-	emit("mov ax,[esi]\n");
+	emit("mov ax,[xSI]\n");
 	emit(".badfetch:\n");
-	emit("pop ebx\n");
-	emit("mov [__execinfo],bl\n");
-	emit("pop dword[__fetch_region_end]\n");
-	emit("pop dword[__fetch_region_start]\n");
-	emit("pop dword[__fetch]\n");
-	emit("pop ebp\n");
-	emit("pop edi\n");
-	emit("pop esi\n");
-	emit("pop ebx\n");
+	emit("pop xBX\n");
+	emit("mov [__execinfo RIP],bl\n");
+	if(x64) {
+		emit("pop qword[__fetch_region_start RIP]\n");
+	} else {
+		emit("pop dword[__fetch_region_end]\n");
+		emit("pop dword[__fetch_region_start]\n");
+	}
+	emit("pop PTR[__fetch]\n");
+	restore(rBX | rSI | rDI | rBP | r13); /* DI can be destroyed by rebase */
 	emit("ret\n");
 
 /***************************************************************************/
 /*
-**  s680x0readOdometer()
+**	s680x0readOdometer()
 **
-**  Reads the odometer (works from anywhere)
-**  Entry: Nothing
-**  Exit:  Odometer in EAX
+**	Reads the odometer (works from anywhere)
+**	Entry: Nothing
+**	Exit:  Odometer in EAX
 */
 	begin_source_proc("readOdometer");
 
-	emit("mov eax,[__cycles_needed]\n");
-	emit("sub eax,[__io_cycle_counter]\n");
-	emit("dec eax\n");               /* eax = elapsed cycles */
-	emit("sub eax,[__cycles_leftover]\n");
-	emit("add eax,[__odometer]\n");  /* add to old __odometer */
+	emit("mov eax,[__cycles_needed RIP]\n");
+	emit("sub eax,[__io_cycle_counter RIP]\n");
+	emit("dec eax\n");				 /* eax = elapsed cycles */
+	emit("sub eax,[__cycles_leftover RIP]\n");
+	emit("add eax,[ctx(odometer)]\n");	/* add to old __odometer */
 	emit("ret\n");
 
 /***************************************************************************/
 /*
-**  s680x0tripOdometer()
+**	s680x0tripOdometer()
 **
-**  Reads and then clears the odometer (works from anywhere)
-**  Entry: Nothing
-**  Exit:  Old odometer value in EAX
+**	Reads and then clears the odometer (works from anywhere)
+**	Entry: Nothing
+**	Exit:  Old odometer value in EAX
 */
 	begin_source_proc("tripOdometer");
 	/* Read */
-	emit("mov eax,[__cycles_needed]\n");
-	emit("sub eax,[__io_cycle_counter]\n");
-	emit("dec eax\n");               /* eax = elapsed cycles */
-	emit("sub eax,[__cycles_leftover]\n");
-	emit("add [__odometer],eax\n");  /* add to old __odometer */
+	emit("mov eax,[__cycles_needed RIP]\n");
+	emit("sub eax,[__io_cycle_counter RIP]\n");
+	emit("dec eax\n");				 /* eax = elapsed cycles */
+	emit("sub eax,[__cycles_leftover RIP]\n");
+	emit("add [ctx(odometer)],eax\n");	/* add to old __odometer */
 	/* Clear */
-	emit("mov eax,[__io_cycle_counter]\n");
+	emit("mov eax,[__io_cycle_counter RIP]\n");
 	emit("inc eax\n");
-	emit("mov [__cycles_needed],eax\n");
-	emit("mov eax,[__odometer]\n");
-	emit("mov dword[__odometer],0\n");
+	emit("mov [__cycles_needed RIP],eax\n");
+	emit("mov eax,[ctx(odometer)]\n");
+	emit("mov dword[ctx(odometer)],0\n");
 	emit("ret\n");
 
 /***************************************************************************/
 /*
-**  s680x0controlOdometer(n)
+**	s680x0controlOdometer(n)
 **
-**  Reads the odometer, clears it only if n != 0
-**  Entry: n in EAX
-**  Exit:  Old odometer value in EAX
+**	Reads the odometer, clears it only if n != 0
+**	Entry: n in EAX(x86), RCX(win64), RDI(amd64)
+**	Exit:  Old odometer value in EAX
 */
 	begin_source_proc("controlOdometer");
-	if(use_stack) emit("mov eax,[esp+4]\n");
-	emit("or eax,eax\n");
+	if(!x64 && use_stack) emit("mov eax,[xSP+4]\n");
+	emit("or %s,%s\n", REGARG1, REGARG1);
 	emit("jnz short _%stripOdometer\n", sourcename);
 	emit("jmp short _%sreadOdometer\n", sourcename);
 
 /***************************************************************************/
 /*
-**  s680x0releaseTimeslice()
+**	s680x0releaseTimeslice()
 **
-**  Ends the s680x0exec call prematurely.  The early exit is reflected in
-**  __odometer.
-**  Entry: Nothing
-**  Exit:  Nothing
+**	Ends the s680x0exec call prematurely.  The early exit is reflected in
+**	__odometer.
+**	Entry: Nothing
+**	Exit:  Nothing
 */
 	begin_source_proc("releaseTimeslice");
 
-	emit("mov eax,[__cycles_needed]\n");
-	emit("sub [__io_cycle_counter],eax\n");
+	emit("mov eax,[__cycles_needed RIP]\n");
+	emit("sub [__io_cycle_counter RIP],eax\n");
 	emit("xor eax,eax\n");
-	emit("mov [__cycles_needed],eax\n");
+	emit("mov [__cycles_needed RIP],eax\n");
 	emit("ret\n");
 
 /***************************************************************************/
 /*
-**  s680x0readPC()
+**	s680x0readPC()
 **
-**  Returns the current program counter.  Works anywhere, including I/O,
-**  RESET, and BKPT handlers.
+**	Returns the current program counter.  Works anywhere, including I/O,
+**	RESET, and BKPT handlers.
 **
-**  Note that the value returned won't necessarily coincide exactly with the
-**  beginning of an instruction.
+**	Note that the value returned won't necessarily coincide exactly with the
+**	beginning of an instruction.
 */
 	begin_source_proc("readPC");
 
-	emit("test byte[__execinfo],1\n");
+	emit("test byte[__execinfo RIP],1\n");
 	emit("jnz short .live\n");
-	emit("mov eax,[__pc]\n");
+	emit("mov eax,[ctx(pc)]\n");
 	emit("ret\n");
 	emit(".live:\n");
-	emit("mov eax,[__io_fetchbased_pc]\n");
-	emit("sub eax,[__io_fetchbase]\n");
+	emit("mov xAX,[__io_fetchbased_pc RIP]\n");
+	emit("sub xAX,[__io_fetchbase RIP]\n");
 	emit("ret\n");
 
 }
 
 /***************************************************************************/
-
 /*
 ** Routine that flushes pending interrupts (with correct priority).
 ** Assumes "live" registers, including EDI and EBP.
 **
-** Does not rebase the PC.  In fact, it will un-base the PC even if there
+** Does not rebase the PC.	In fact, it will un-base the PC even if there
 ** aren't any pending interrupts.
 **
 ** s680x0flushInterrupts() is actually a wrapper for this.
@@ -1196,32 +1556,32 @@ static void gen_flush_interrupts(void) {
 	align(16);
 	emit("flush_interrupts:\n");
 	/* Unbase PC */
-	emit("sub esi,ebp\n");
-	emit("xor ebp,ebp\n");
+	emit("sub xSI,xBP\n");
+	emit("xor xBP,xBP\n");
 	/* This loop is intentionally post-tested because interrupt level 7
 	** is non-maskable. */
 	emit("mov edx,7\n");
 	emit("mov cl,80h\n");
-	emit("mov ch,[__sr+1]\n"); /* current PPL */
+	emit("mov ch,[ctx(sr+1)]\n"); /* current PPL */
 	emit("and ch,7\n");
 	emit(".loop:\n");
 	emit("test [__interrupts],cl\n");
 	emit("jz short .noint\n");
 
-emit("mov [save_01], dl\n");			// Stef Fix (Gens)
+	emit("mov [save_01 RIP], dl\n");			// Stef Fix (Gens)
 
-	emit("mov dl,[__interrupts+edx]\n");
+	emit("mov dl,[__interrupts+xDX]\n");
 	emit("not cl\n");
 	emit("and [__interrupts],cl\n");
 	emit("shl edx,2\n");
 	emit("call group_1_exception\n");
 
-emit("and [__sr + 1], byte 0xF8\n");	// Stef Fix (Gens)
-emit("mov dl, [save_01]\n");			// Stef Fix (Gens)
+	emit("and [__sr + 1], byte 0xF8\n");	// Stef Fix (Gens)
+	emit("mov dl, [save_01 RIP]\n");			// Stef Fix (Gens)
 	
 	emit("sub edi,byte %d\n", cycles);
 
-emit("or [__sr + 1], dl\n");			// Stef Fix (Gens)
+	emit("or [__sr + 1], dl\n");			// Stef Fix (Gens)
 
 	emit("jmp short .intdone\n");
 	emit(".noint:\n");
@@ -1244,13 +1604,15 @@ static void ret_timing(int n) {
 	}
 	/* If hog mode is off, jump back to the main loop */
 	if(!hog) {
-		emit("jmp execend\n");
+		if(x64) emit("jmp near execend\n");
+		else	emit("jmp execend\n");
 	/* If hog mode is on, fetch and execute the next instruction */
 	} else {
 		emit("js near execquit\n");
-		emit("mov bx,[esi]\n");
-		emit("add esi,byte 2\n");
-		emit("jmp dword[__jmptbl+ebx*4]\n");
+		emit("movzx xBX,word[xSI]\n");
+		emit("add xSI,byte 2\n");
+		if(x64) emit("jmp qword[r12+rbx*8]\n");
+		else	emit("jmp dword[__jmptbl+ebx*4]\n");
 	}
 }
 
@@ -1258,12 +1620,12 @@ static void ret_timing(int n) {
 ** This version of ret_timing does a trace flag check.
 **
 ** Note: this only needs to be used for instructions which can potentially
-**  _set_ the trace flag.  Instructions which can't set the trace flag (even
-**  if they can clear it) are OK to use ret_timing as usual.  Why?  Well, if
-**  an instruction is run in trace mode, that instruction is doomed to be
-**  traced, regardless if it clears the trace flag during its execution.
-**  Furthermore, the trace exception (being a group 1 exception after all)
-**  will clear the trace tricky bit as well as the trace flag.
+**	_set_ the trace flag.  Instructions which can't set the trace flag (even
+**	if they can clear it) are OK to use ret_timing as usual.  Why?	Well, if
+**	an instruction is run in trace mode, that instruction is doomed to be
+**	traced, regardless if it clears the trace flag during its execution.
+**	Furthermore, the trace exception (being a group 1 exception after all)
+**	will clear the trace tricky bit as well as the trace flag.
 */
 static void ret_timing_checkpoint(int n) {
 	if(n) {
@@ -1281,17 +1643,17 @@ static void gen_decode_ext(void) {
 	align(16);
 	emit("decode_ext:\n");
 	if(cputype <= 68010) {
-		emit("push ecx\n");
-		emit("movzx edx,word[esi]\n");
-		emit("movsx ecx,dl\n");
-		emit("add esi,byte 2\n");
+		emit("push xCX\n");
+		emit("movzx edx,word[xSI]\n");
+		emit("movsx xCX,dl\n");
+		emit("add xSI,byte 2\n");
 		emit("shr edx,12\n");
-		emit("mov edx,[__reg+edx*4]\n");
+		emit("mov edx,[__reg+xDX*4]\n");
 		emit("jc short .long\n");
-		emit("movsx edx,dx\n");
+		emit("movsx xDX,dx\n");
 		emit(".long:\n");
-		emit("add edx,ecx\n");
-		emit("pop ecx\n");
+		emit("add xDX,xCX\n");
+		emit("pop xCX\n");
 		emit("ret\n");
 	} else {
 		/* For future expansion... */
@@ -1306,14 +1668,14 @@ static void gen_decode_ext(void) {
 */
 void perform_cached_rebase(void) {
 	int myline = linenum; linenum += 2;
-	emit("cmp esi,[__fetch_region_start]\n");
+	emit("cmp esi,[__fetch_region_start RIP]\n");
 	emit("jb short ln%d\n", myline);
-	emit("cmp esi,[__fetch_region_end]\n");
+	emit("cmp esi,[__fetch_region_end RIP]\n");
 	emit("jbe short ln%d\n", myline + 1);
 	emit("ln%d:\n", myline);
 	emit("call basefunction\n");
 	emit("ln%d:\n", myline + 1);
-	emit("add esi,ebp\n");
+	emit("add xSI,xBP\n");
 }
 
 /***************************************************************************/
@@ -1321,16 +1683,16 @@ void perform_cached_rebase(void) {
 /*
 ** This is the function that generates a base for a given 68K PC.
 **
-**  Entry: 68K PC in ESI
-**  Exit:  Newly calculated base in EBP
+**	Entry: 68K PC in ESI
+**	Exit:  Newly calculated base in EBP
 **
 ** Sounds like a simple lookup into the __fetch array, and in the case of
-** 32-bit addresses, it is.  But for anything less, we'll need to compensate
+** 32-bit addresses, it is.	 But for anything less, we'll need to compensate
 ** for potential garbage in the unused address bits, by subtracting the value
-** of these unused bits from the base.  This way the full 32 bits of the PC
+** of these unused bits from the base.	This way the full 32 bits of the PC
 ** are preserved, even if they're not used.
 **
-** The only registers which need to be "live" here are ESI and EBP.  The
+** The only registers which need to be "live" here are ESI and EBP.	 The
 ** fetch region cache is updated, and bit 1 of __execinfo is set if the base
 ** couldn't be calculated.
 */
@@ -1342,31 +1704,34 @@ static void gen_basefunction(void) {
 	** first).
 	*/
 	if(addressbits < 32) {
-		emit("push esi\n");
-		maskaddress("esi");
+		emit("push xSI\n");
+		maskaddress(x64rsi[x64]);
 	}
-	emit("mov ebp,[__fetch]\n");
+	emit("mov xBP,[ctx(fetch)]\n");
 	emit(".check:\n");
-	emit("db 3Eh\n");
-	emit("cmp esi,[ebp]\n");           /* Are we smaller? */
-	emit("jb short .next\n");          /* Yes, go to next address */
-	emit("db 3Eh\n");
-	emit("cmp esi,[ebp+4]\n");         /* Are we bigger? */
+	if(!x64)
+		emit("db 3Eh\n");
+	emit("cmp esi,[xBP + pr_lowaddr]\n");			/* Are we smaller? */
+	emit("jb short .next\n");		   /* Yes, go to next address */
+	if(!x64)
+		emit("db 3Eh\n");
+	emit("cmp esi,[xBP + pr_highaddr]\n");		   /* Are we bigger? */
 	emit("jbe short .base\n");
 	emit(".next:\n");
-	emit("db 3Eh\n");
-	emit("cmp dword [ebp],byte -1\n"); /* End of list? */
+	if(!x64)
+		emit("db 3Eh\n");
+	emit("cmp dword [xBP + pr_lowaddr],byte -1\n"); /* End of list? */
 	emit("je short .outofrange\n");
-	emit("add ebp,byte 12\n");         /* To the next structure */
+	emit("add xBP,byte pr_size\n");			/* To the next structure */
 	emit("jmp short .check\n");
 	/* Bad news... we jumped out into the weeds. */
 	emit(".outofrange:\n");
-	if(addressbits < 32) emit("pop esi\n");
+	if(addressbits < 32) emit("pop xSI\n");
 	emit("xor ebp,ebp\n");
-	emit("mov dword[__fetch_region_start],-1\n");
-	emit("mov dword[__fetch_region_end],ebp\n");
+	emit("mov dword[__fetch_region_start RIP],-1\n");
+	emit("mov dword[__fetch_region_end RIP],ebp\n");
 	force_context_switch();
-	emit("or byte[__execinfo],2\n");
+	emit("or byte[__execinfo RIP],2\n");
 	emit("ret\n");
 
 	emit(".base:\n");
@@ -1376,48 +1741,48 @@ static void gen_basefunction(void) {
 	** compensate.
 	*/
 	if(addressbits < 32) {
-		emit("mov esi,[esp]\n");
+		emit("mov xSI,[xSP]\n");
 		emit("and esi,%d\n", 0xFFFFFFFF << addressbits);
 	}
-	emit("push edx\n");
-	emit("mov edx,ebp\n");
+	emit("push xDX\n");
+	emit("mov xDX,xBP\n");
 	/*
 	** Update the fetch region cache, adding in the garbage bits where
 	** applicable.
 	*/
-	emit("mov ebp,[edx]\n");
+	emit("mov xBP,[xDX + pr_lowaddr]\n");
 	if(addressbits < 32) emit("or ebp,esi\n");
-	emit("mov [__fetch_region_start],ebp\n");
-	emit("mov ebp,[edx+4]\n");
+	emit("mov [__fetch_region_start RIP],ebp\n");
+	emit("mov ebp,[xDX + pr_highaddr]\n");
 	if(addressbits < 32) emit("or ebp,esi\n");
-	emit("mov [__fetch_region_end],ebp\n");
-	emit("mov ebp,[edx+8]\n");
-	emit("pop edx\n");
+	emit("mov [__fetch_region_end RIP],ebp\n");
+	emit("mov xBP,[xDX + pr_offset]\n");
+	emit("pop xDX\n");
 	if(addressbits < 32) {
 		/*
 		** Subtract garbage bits from the base, and restore the
 		** original 32-bit PC value.
 		*/
-		emit("sub ebp,esi\n");
-		emit("pop esi\n");
+		emit("sub xBP,xSI\n");
+		emit("pop xSI\n");
 	}
 	emit("ret\n");
 }
 
 /***************************************************************************/
 
-/* Read flags from CL into our CCR.  CX is unmodified. */
+/* Read flags from CL into our CCR.	 CX is unmodified. */
 static void cl2ccr(void){
-	emit("mov al,cl\n");        /* read CCR -> AL */                 /* ???????????XNZVC */
-	emit("mov ah,al\n");        /* copy to AH */                     /* ???XNZVC???XNZVC */
-	emit("and ax,0C10h\n");     /* isolate NZ...X */                 /* 0000NZ00000X0000 */
-	emit("shl ah,3\n");       /* put NZ almost where we want it */   /* 0NZ00000000X0000 */
-	emit("shr al,4\n");         /* shift X flag into bit 0 */        /* 0NZ000000000000X */
-	emit("mov [__xflag],al\n"); /* store X flag */                   /* 0NZ000000000000X al -> xflag */
-	emit("mov al,cl\n");        /* read CCR -> AL again */           /* 0NZ00000000XNZVC */
-	emit("and al,3\n");         /* isolate VC */                     /* 0NZ00000000000VC */
-	emit("shr al,1\n");         /* just V */                         /* 0NZ000000000000V carry */
-	emit("adc ah,ah\n");        /* append C to rest of flags */      /* NZ00000C0000000V */
+	emit("mov al,cl\n");		/* read CCR -> AL */				 /* ???????????XNZVC */
+	emit("mov ah,al\n");		/* copy to AH */					 /* ???XNZVC???XNZVC */
+	emit("and ax,0C10h\n");		/* isolate NZ...X */				 /* 0000NZ00000X0000 */
+	emit("shl ah,3\n");		  /* put NZ almost where we want it */	 /* 0NZ00000000X0000 */
+	emit("shr al,4\n");			/* shift X flag into bit 0 */		 /* 0NZ000000000000X */
+	emit("mov [__xflag RIP],al\n"); /* store X flag */					 /* 0NZ000000000000X al -> xflag */
+	emit("mov al,cl\n");		/* read CCR -> AL again */			 /* 0NZ00000000XNZVC */
+	emit("and al,3\n");			/* isolate VC */					 /* 0NZ00000000000VC */
+	emit("shr al,1\n");			/* just V */						 /* 0NZ000000000000V carry */
+	emit("adc ah,ah\n");		/* append C to rest of flags */		 /* NZ00000C0000000V */
 }
 
 /*
@@ -1430,7 +1795,7 @@ static void cl2ccr(void){
 static void cx2sr(void){
 	int myline = linenum; linenum += 2;
 
-	emit("push ecx\n");
+	emit("push xCX\n");
 	/* Step 1: switch supervisor mode */
 	/* Is the new mode different from the last? */
 	emit("mov cl,[__sr+1]\n");
@@ -1442,36 +1807,36 @@ static void cx2sr(void){
 	emit("xchg ecx,[__asp]\n");
 	emit("mov [__a7],ecx\n");
 	/* and copy the appropriate memory map */
-	emit("test byte[esp+1],20h\n");
+	emit("test byte[xSP+1],20h\n");
 	emit("jz short ln%d\n", myline + 1);
-	copy_memory_map("s", "ecx");
+	copy_memory_map("s", x64rcx[x64]);	// copy_memory_map("s", "ecx");
 	emit("jmp short ln%d\n", myline);
 	emit("ln%d:\n", myline + 1);
-	copy_memory_map("u", "ecx");
+	copy_memory_map("u", x64rcx[x64]);	// copy_memory_map("u", "ecx");
 	emit("ln%d:\n", myline);
-	emit("pop ecx\n");
+	emit("pop xCX\n");
 
 	/* Step 2: set new PPL / supervisor mode / trace flag */
-	emit("mov [__sr+1],ch\n");
+	emit("mov [ctx(sr+1)],ch\n");
 	emit("and byte[__sr+1],0A7h\n");
 
 	/* Step 3: Store CL into CCR */
 	cl2ccr();
 }
 
-/* Read flags from our CCR into CL.  CH is zeroed. */
+/* Read flags from our CCR into CL.	 CH is zeroed. */
 static void ccr2cl(void){
 	/* Read XNZ */
-	emit("mov ch,[__xflag]\n");  /* 0000000X???????? */
-	emit("mov cl,ah\n");         /* 0000000XNZ?????C */
-	emit("shr cx,6\n");          /* 0000000000000XNZ */
+	emit("mov ch,[__xflag RIP]\n");		/* 0000000X???????? */
+	emit("mov cl,ah\n");				/* 0000000XNZ?????C */
+	emit("shr cx,6\n");					/* 0000000000000XNZ */
 	/* Read V */
-	emit("add cl,cl\n");         /* 000000000000XNZ0 */
-	emit("or cl,al\n");          /* 000000000000XNZV */
+	emit("add cl,cl\n");				/* 000000000000XNZ0 */
+	emit("or cl,al\n");					/* 000000000000XNZV */
 	/* Read C */
-	emit("mov ch,ah\n");         /* NZ?????C0000XNZV */
-	emit("shl ch,8\n");          /* 000000000000XNZV carry */
-	emit("adc cl,cl\n");         /* 00000000000XNZVC */
+	emit("mov ch,ah\n");				/* NZ?????C0000XNZV */
+	emit("shl ch,8\n");					/* 000000000000XNZV carry */
+	emit("adc cl,cl\n");				/* 00000000000XNZVC */
 }
 
 /* Read flags from our SR into CX. */
@@ -1479,7 +1844,7 @@ static void sr2cx(void){
 	/* Condition codes */
 	ccr2cl();
 	/* PPL / supervisor mode / trace flag */
-	emit("mov ch,[__sr+1]\n");
+	emit("mov ch,[ctx(sr+1)]\n");
 }
 
 /* Switch to supervisor mode.  Can potentially destroy ECX. */
@@ -1490,7 +1855,7 @@ static void supervisor(void){
 	emit("mov ecx,[__a7]\n");
 	emit("xchg ecx,[__asp]\n");
 	emit("mov [__a7],ecx\n");
-	copy_memory_map("s", "ecx");
+	copy_memory_map("s", x64rcx[x64]);	// copy_memory_map("s", "ecx");
 	emit("or byte[__sr+1],20h\n");
 	emit("ln%d:\n",myline);
 }
@@ -1505,57 +1870,67 @@ static void gen_readbw(int size){
 	align(16);
 	emit("readmemory%s:\n",sizename[size]);
 
-	emit("mov [__access_address],edx\n");
+	emit("mov [__access_address RIP],edx\n");
 	maskaddress("edx");
-	emit("mov ecx,[__read%s]\n",sizename[size]);
+	emit("mov xCX,[__read%s]\n", sizename[size]);
 	emit("read%c_check:\n",z);
-	emit("cmp edx,[ecx]\n"); /* Are we smaller? */
+	emit("cmp edx,[xCX + dr_lowaddr]\n"); /* Are we smaller? */
 	emit("jb short read%c_next\n",z); /* Yes, go to next address */
-	emit("cmp edx,[ecx+4]\n"); /* Are we bigger? */
+	emit("cmp edx,[xCX + dr_highaddr]\n"); /* Are we bigger? */
 	emit("jbe short read%c_call\n",z);
 	emit("read%c_next:\n",z);
-	emit("cmp dword[ecx],byte -1\n");/* End of list? */
+	emit("cmp dword[xCX + dr_size + dr_lowaddr],byte -1\n");/* End of list? */
 	emit("je short read%c_outofrange\n",z);
-	emit("add ecx,byte 16\n");   /* To the next structure */
+	emit("add xCX,byte dr_size\n");	  /* To the next structure */
 	emit("jmp short read%c_check\n",z);
 
 	emit("read%c_outofrange:\n",z);
 	emit("or ecx,byte -1\n");
-	emit("mov edx,[__access_address]\n");
+	emit("mov edx,[__access_address RIP]\n");
 	emit("ret\n");
 
 	emit("read%c_call:\n",z);
-	emit("cmp dword[ecx+8],byte 0\n");
+	emit("cmp PTR[xCX + dr_memorycall],byte 0\n");
 	emit("jne short read%c_callio\n",z);
-	emit("sub edx,[ecx]\n");
-	emit("add edx,[ecx+12]\n");
+	emit("sub edx,[xCX + dr_lowaddr]\n");
+	emit("add xDX,[xCX + dr_userdata]\n");
 	if(size==1){
-		emit("xor edx,byte 1\n");
-		emit("mov cl,[edx]\n");
+		emit("xor xDX,byte 1\n");
+		emit("mov cl,[xDX]\n");
 	}else{
-		emit("mov cx,[edx]\n");
+		emit("mov cx,[xDX]\n");
 	}
-	emit("mov edx,[__access_address]\n");
+	emit("mov edx,[__access_address RIP]\n");
 	emit("ret\n");
 
 	emit("read%c_callio:\n",z);
 	airlock_exit();
 	/*
-	** What's this undocumented thingy?  Read/write handlers actually get
+	** What's this undocumented thingy?	 Read/write handlers actually get
 	** an extra parameter (the address of the record that caused the
 	** call).
 	*/
-	emit("mov eax,edx\n"); /* address */
-	emit("mov edx,ecx\n"); /* pointer to structure */
-	if(use_stack){
-		emit("push edx\n");
-		emit("push eax\n");
+	align_stack(8, x86ax);
+	if(!x64) {
+		emit("mov eax,edx\n"); /* address */
+		emit("mov edx,ecx\n"); /* pointer to structure */
+		if(use_stack){
+			emit("push edx\n");
+			emit("push eax\n");
+		}
+	} else {
+		if(win64) {
+			emit("xchg xDX,xCX\n");
+		} else {
+			emit("mov xDI,xDX\n");
+			emit("mov xSI,xCX\n");
+		}
 	}
-	emit("call dword[edx+8]\n");
-	if(use_stack)emit("add esp,byte 8\n");
+	emit("call PTR[%s + dr_memorycall]\n", REGARG2);
+	restore_stack(8, x86cx);
 	emit("mov ecx,eax\n");
 	airlock_enter();
-	emit("mov edx,[__access_address]\n");
+	emit("mov edx,[__access_address RIP]\n");
 	emit("ret\n");
 }
 
@@ -1563,108 +1938,139 @@ static void gen_readl(void){
 	align(16);
 	emit("readmemory%s:\n",sizename[4]);
 
-	emit("mov [__access_address],edx\n");
+	emit("mov [__access_address RIP],edx\n");
 	maskaddress("edx");
-	emit("mov ecx,[__readword]\n");
+	emit("mov xCX,[__readword]\n");
 	emit("readl_check:\n");
-	emit("cmp edx,[ecx]\n"); /* Are we smaller? */
+	emit("cmp edx,[xCX + dr_lowaddr]\n"); /* Are we smaller? */
 	emit("jb short readl_next\n"); /* Yes, go to next address */
-	emit("cmp edx,[ecx+4]\n"); /* Are we bigger? */
+	emit("cmp edx,[xCX + dr_highaddr]\n"); /* Are we bigger? */
 	emit("jbe short readl_call\n");
 	emit("readl_next:\n");
-	emit("cmp dword[ecx],byte -1\n");/* End of list? */
+	emit("cmp dword[xCX + dr_size + dr_lowaddr],byte -1\n");/* End of list? */
 	emit("je short readl_outofrange\n");
-	emit("add ecx,byte 16\n");   /* To the next structure */
+	emit("add xCX,byte dr_size\n");	  /* To the next structure */
 	emit("jmp short readl_check\n");
 
 	emit("readl_outofrange:\n");
 	emit("add edx,byte 2\n");
-	emit("cmp edx,[ecx+4]\n"); /* Are we bigger? */
+	emit("cmp edx,[xCX + dr_highaddr]\n"); /* Are we bigger? */
 	emit("mov ecx,-1\n");
 	emit("ja near readl_lower\n");
-	emit("mov edx,[__access_address]\n");
+	emit("mov edx,[__access_address RIP]\n");
 	emit("ret\n");
 
 	emit("readl_call:\n");
-	emit("cmp dword[ecx+8],byte 0\n");
+	emit("cmp PTR[xCX + dr_memorycall],byte 0\n");
 	emit("jne short readl_callio\n");
 
 	emit("add edx,byte 2\n");
-	emit("cmp edx,[ecx+4]\n"); /* Are we bigger? */
-	emit("ja short readl_split\n");
+	emit("cmp edx,[xCX + dr_highaddr]\n"); /* Are we bigger? */
+	emit("ja %s readl_split\n", x64 || stackalign ? "near" : "short");
 	/* Unsplit version */
-	emit("sub edx,[ecx]\n");
-	emit("add edx,[ecx+12]\n");
-	emit("mov ecx,[edx-2]\n");
+	emit("sub edx,[xCX + dr_lowaddr]\n");
+	emit("add xDX,[xCX + dr_userdata]\n");
+	emit("mov ecx,[xDX-2]\n");
 	emit("rol ecx,16\n");
-	emit("mov edx,[__access_address]\n");
+	emit("mov edx,[__access_address RIP]\n");
 	emit("ret\n");
 
 	emit("readl_callio:\n");
 	emit("add edx,byte 2\n");
-	emit("cmp edx,[ecx+4]\n"); /* Are we bigger? */
+	emit("cmp edx,[xCX + dr_highaddr]\n"); /* Are we bigger? */
 	emit("ja near readl_iosplit\n");
 	emit("sub edx,byte 2\n");
 	/* Unsplit version */
 	airlock_exit();
-	emit("mov eax,edx\n"); /* address */
-	emit("mov edx,ecx\n"); /* pointer to structure */
-	emit("push eax\n");
-	emit("push edx\n");
-	if(use_stack){
-		emit("push edx\n");
-		emit("push eax\n");
+	emit("push xDX\n");
+	emit("push xCX\n");
+	
+	align_stack(8, x86ax);
+	if(!x64) {
+		emit("mov eax,edx\n"); /* address */
+		emit("mov edx,ecx\n"); /* pointer to structure */
+		if(use_stack){
+			emit("push edx\n");
+			emit("push eax\n");
+		}
+	} else {
+		if(win64) {
+			emit("xchg xDX,xCX\n");
+		} else {
+			emit("mov xDI,xDX\n");
+			emit("mov xSI,xCX\n");
+		}
 	}
-	emit("call dword[edx+8]\n");
-	if(use_stack)emit("add esp,byte 8\n");
-	emit("pop edx\n");
-	emit("xchg eax,[esp]\n");
+	emit("call PTR[%s + dr_memorycall]\n", REGARG2);
+	restore_stack(8, x86dx);
+	emit("pop xDX\n");
+	emit("xchg xAX,[xSP]\n");
 	emit("add eax,byte 2\n");
 /*	maskaddress("eax");*/ /* this case would force a split read anyway */
-	if(use_stack){
-		emit("push edx\n");
-		emit("push eax\n");
+	align_stack(8, x86cx);
+	if(!x64) {
+		if(use_stack){
+			emit("push edx\n");
+			emit("push eax\n");
+		}
+	} else {
+		if(win64) {
+			emit("mov xCX,xAX\n");
+		} else {
+			emit("mov xDI,xAX\n");
+			emit("mov xSI,xDX\n");
+		}
 	}
-	emit("call dword[edx+8]\n");
-	if(use_stack)emit("add esp,byte 8\n");
-	emit("pop ecx\n");
+	emit("call PTR[%s + dr_memorycall]\n", REGARG2);
+	restore_stack(8, x86cx);
+	emit("pop xCX\n");
 	emit("shl ecx,16\n");
 	emit("mov cx,ax\n");
 	airlock_enter();
-	emit("mov edx,[__access_address]\n");
+	emit("mov edx,[__access_address RIP]\n");
 	emit("ret\n");
 
 	emit("readl_split:\n");
-	emit("sub edx,[ecx]\n");
-	emit("add edx,[ecx+12]\n");
-	emit("mov cx,[edx-2]\n");
+	emit("sub edx,[xCX]\n");
+	emit("add xDX,[xCX + dr_userdata]\n");
+	emit("mov cx,[xDX-2]\n");
 
 	emit("readl_lower:\n");
-	emit("mov edx,[esp]\n");
+	emit("mov xDX,[xSP]\n");
 	emit("add edx,byte 2\n");
 	emit("shl ecx,16\n");
-	emit("push ecx\n");
+	emit("push xCX\n");
 	emit("call readmemoryword\n");
 	emit("and ecx,0FFFFh\n");
-	emit("or ecx,[esp]\n");
-	emit("add esp,byte 4\n");
-	emit("mov edx,[__access_address]\n");
+	emit("or ecx,[xSP]\n");
+	emit("add xSP,byte PTRSIZE*1\n");
+	emit("mov edx,[__access_address RIP]\n");
 	emit("ret\n");
 
 	emit("readl_iosplit:\n");
 	emit("sub edx,byte 2\n");
 	airlock_exit();
-	emit("mov eax,edx\n"); /* address */
-	emit("mov edx,ecx\n"); /* pointer to structure */
-	if(use_stack){
-		emit("push edx\n");
-		emit("push eax\n");
+	align_stack(8, x86ax);
+	if(!x64) {
+		emit("mov eax,edx\n"); /* address */
+		emit("mov edx,ecx\n"); /* pointer to structure */
+		if(use_stack){
+			emit("push edx\n");
+			emit("push eax\n");
+		}
+	} else {
+		if(win64) {
+			emit("xchg xDX,xCX\n");
+		} else {
+			emit("mov xDI,xDX\n");
+			emit("mov xSI,xCX\n");
+		}
 	}
-	emit("call dword[edx+8]\n");
-	if(use_stack)emit("add esp,byte 8\n");
+	emit("call PTR[%s + dr_memorycall]\n", REGARG2);
+	restore_stack(8, x86cx);
 	emit("mov ecx,eax\n");
 	airlock_enter();
-	emit("jmp short readl_lower\n");
+	emit("jmp %s readl_lower\n", x64 ? "near" : "short");
 }
 
 static void gen_writebw(int size){
@@ -1675,30 +2081,30 @@ static void gen_writebw(int size){
 	align(16);
 	emit("writememory%s:\n",sizename[size]);
 
-	emit("mov [__access_address],edx\n");
-	emit("push ecx\n");
+	emit("mov [__access_address RIP],edx\n");
+	emit("push xCX\n");
 	emit("write%c_top:\n",z);
 	maskaddress("edx");
-	emit("mov ecx,[__write%s]\n",sizename[size]);
+	emit("mov xCX,[__write%s]\n",sizename[size]);
 	emit("write%c_check:\n",z);
-	emit("cmp edx,[ecx]\n"); /* Are we smaller? */
+	emit("cmp edx,[xCX + dr_lowaddr]\n"); /* Are we smaller? */
 	emit("jb short write%c_next\n",z); /* Yes, go to next address */
-	emit("cmp edx,[ecx+4]\n"); /* Are we bigger? */
+	emit("cmp edx,[xCX + dr_highaddr]\n"); /* Are we bigger? */
 	emit("jbe short write%c_call\n",z);
 	emit("write%c_next:\n",z);
-	emit("cmp dword[ecx],byte -1\n");/* End of list? */
-	emit("je short write%c_end\n",z);
-	emit("add ecx,byte 16\n");   /* To the next structure */
+	emit("cmp dword[xCX + dr_lowaddr],byte -1\n");/* End of list? */
+	emit("je %s write%c_end\n", x64 ? "near" : "short", z);
+	emit("add xCX,byte dr_size\n");	  /* To the next structure */
 	emit("jmp short write%c_check\n",z);
 	emit("write%c_call:\n",z);
-	emit("cmp dword[ecx+8],byte 0\n");
+	emit("cmp PTR[xCX + dr_memorycall],byte 0\n");
 	emit("jne short write%c_callio\n",z);
-	emit("sub edx,[ecx]\n");
-	emit("add edx,[ecx+12]\n");
-	if(z=='b')emit("xor edx,byte 1\n");
-	emit("pop ecx\n");
-	emit("mov [edx],%s\n",x86cx[size]);
-	emit("mov edx,[__access_address]\n");
+	emit("sub edx,[xCX]\n");
+	emit("add xDX,[xCX + dr_userdata]\n");
+	if(z=='b')emit("xor xDX,byte 1\n");
+	emit("pop xCX\n");
+	emit("mov [xDX],%s\n",x86cx[size]);
+	emit("mov edx,[__access_address RIP]\n");
 	emit("ret\n");
 
 	emit("write%c_callio:\n",z);
@@ -1712,22 +2118,38 @@ static void gen_writebw(int size){
 	** value in edx
 	*/
 	airlock_exit();
-	emit("mov ebx,ecx\n");      /* pointer to structure */
-	emit("mov eax,edx\n");      /* address */
-	emit("xor edx,edx\n");      /* data */
-	emit("mov %s,[esp+%d]\n",x86dx[size],airlock_stacksize);
-	if(use_stack){
-		emit("push ebx\n");
-		emit("push edx\n");
-		emit("push eax\n");
+	if(!x64) {
+		emit("mov ebx,ecx\n");		/* pointer to structure */
+		emit("mov eax,edx\n");		/* address */
+		emit("xor edx,edx\n");		/* data */
+		emit("mov %s,[xSP+%d]\n",x86dx[size],airlock_stacksize);
+		align_stack(12, x86cx);
+		if(use_stack){
+			emit("push ebx\n");
+			emit("push edx\n");
+			emit("push eax\n");
+		}
+	} else {
+		if(win64) {
+			emit("mov r8,rcx\n");
+			emit("mov rcx,rdx\n");
+			emit("xor rdx,rdx\n");
+			emit("mov %s,[xSP+%d]\n",x86dx[size],airlock_stacksize);
+		} else {
+			emit("mov rdi,rdx\n");
+			emit("xor rsi,rsi\n");
+			emit("mov %s,[xSP+%d]\n",x86si[size],airlock_stacksize);
+			emit("mov rdx,rcx\n");
+		}
+		align_stack(0, NULL);
 	}
-	emit("call dword[ebx+8]\n");
-	if(use_stack)emit("add esp,byte 12\n");
+	emit("call PTR[%s + dr_memorycall]\n", REGARG3);
+	restore_stack(12, x86cx);
 	airlock_enter();
 
 	emit("write%c_end:\n",z);
-	emit("pop ecx\n");
-	emit("mov edx,[__access_address]\n");
+	emit("pop xCX\n");
+	emit("mov edx,[__access_address RIP]\n");
 	emit("ret\n");
 }
 
@@ -1735,19 +2157,19 @@ static void gen_writel(void){
 	align(16);
 	emit("writememory%s:\n",sizename[4]);
 
-	emit("mov [__access_address],edx\n");
-	emit("push ecx\n");
+	emit("mov [__access_address RIP],edx\n");
+	emit("push xCX\n");
 	maskaddress("edx");
-	emit("mov ecx,[__write%s]\n",sizename[2]);
+	emit("mov xCX,[__write%s]\n",sizename[2]);
 	emit("writel_check:\n");
-	emit("cmp edx,[ecx]\n"); /* Are we smaller? */
+	emit("cmp edx,[xCX + dr_lowaddr]\n"); /* Are we smaller? */
 	emit("jb short writel_next\n"); /* Yes, go to next address */
-	emit("cmp edx,[ecx+4]\n"); /* Are we bigger? */
+	emit("cmp edx,[xCX + dr_highaddr]\n"); /* Are we bigger? */
 	emit("jbe short writel_call\n");
 	emit("writel_next:\n");
-	emit("cmp dword[ecx],byte -1\n");/* End of list? */
+	emit("cmp dword[xCX + dr_lowaddr],byte -1\n");/* End of list? */
 	emit("je short writel_outofrange\n");
-	emit("add ecx,byte 16\n");   /* To the next structure */
+	emit("add xCX,byte dr_size\n");	  /* To the next structure */
 	emit("jmp short writel_check\n");
 
 	/* The top word was out of range, but the bottom word might not be */
@@ -1756,27 +2178,27 @@ static void gen_writel(void){
 	emit("jmp writew_top\n");
 
 	emit("writel_call:\n");
-	emit("cmp dword[ecx+8],byte 0\n");
+	emit("cmp PTR[xCX + dr_memorycall],byte 0\n");
 	emit("jne short writel_callio\n");
 
 	emit("add edx,byte 2\n");
-	emit("cmp edx,[ecx+4]\n");
-	emit("ja short writel_split\n");
-	emit("sub edx,[ecx]\n");
-	emit("add edx,[ecx+12]\n");
-	emit("pop ecx\n");
+	emit("cmp edx,[xCX + dr_highaddr]\n");
+	emit("ja %s writel_split\n", x64 || stackalign ? "near" : "short");
+	emit("sub edx,[xCX + dr_lowaddr]\n");
+	emit("add xDX,[xCX + dr_userdata]\n");
+	emit("pop xCX\n");
 	emit("rol ecx,16\n");
-	emit("mov [edx-2],ecx\n");
-	emit("mov edx,[__access_address]\n");
+	emit("mov [xDX-2],ecx\n");
+	emit("mov edx,[__access_address RIP]\n");
 
-emit("rol ecx,16\n");						// Stef Fix (Gens)
+	emit("rol ecx,16\n");						// Stef Fix (Gens)
 
 	emit("ret\n");
 
 	emit("writel_callio:\n");
 	emit("add edx,byte 2\n");
-	emit("cmp edx,[ecx+4]\n");
-	emit("ja short writel_iosplit\n");
+	emit("cmp edx,[xCX + dr_highaddr]\n");
+	emit("ja %s writel_iosplit\n", x64 || stackalign ? "near" : "short");
 	emit("sub edx,byte 2\n");
 
 	/* Unsplit version */
@@ -1790,52 +2212,86 @@ emit("rol ecx,16\n");						// Stef Fix (Gens)
 	** value in edx
 	*/
 	airlock_exit();
-	emit("mov ebx,ecx\n");      /* pointer to structure */
-	emit("mov eax,edx\n");      /* address */
-	emit("xor edx,edx\n");      /* data */
-	emit("mov dx,[esp+%d]\n",airlock_stacksize+2);
-	emit("push eax\n");
-	emit("push ebx\n");
-	if(use_stack){
-		emit("push ebx\n");
-		emit("push edx\n");
-		emit("push eax\n");
+	emit("push xDX\n");
+	emit("push xCX\n");
+	if(!x64) {
+		emit("mov ebx,ecx\n");		/* pointer to structure */
+		emit("mov eax,edx\n");		/* address */
+		emit("xor edx,edx\n");		/* data */
+		emit("mov dx,[xSP+%d+PTRSIZE*2]\n",airlock_stacksize+2);
+		align_stack(12, x86cx);
+		if(use_stack){
+			emit("push ebx\n");
+			emit("push edx\n");
+			emit("push eax\n");
+		}
+	} else {
+		if(win64) {
+			emit("mov r8,rcx\n");
+			emit("mov rcx,rdx\n");
+			emit("xor rdx,rdx\n");
+			emit("mov dx,[xSP+%d+PTRSIZE*2]\n",airlock_stacksize+2);
+		} else {
+			emit("mov rdi,rdx\n");
+			emit("xor rsi,rsi\n");
+			emit("mov si,[xSP+%d+PTRSIZE*2]\n",airlock_stacksize+2);
+			emit("mov rdx,rcx\n");
+		}
+		align_stack(0, NULL);
 	}
-	emit("call dword[ebx+8]\n");
-	if(use_stack)emit("add esp,byte 12\n");
-	emit("pop ebx\n");
-	emit("pop eax\n");
-	emit("add eax,byte 2\n");
-/*	maskaddress("eax");*/ /*this case would force a split write anyway */
-	emit("xor edx,edx\n");    /* data */
-	emit("mov dx,[esp+%d]\n",airlock_stacksize);
-	if(use_stack){
-		emit("push ebx\n");
-		emit("push edx\n");
-		emit("push eax\n");
+	emit("call PTR[%s + dr_memorycall]\n", REGARG3);
+	restore_stack(12, x86ax);
+	if(!x64) {
+		emit("pop ebx\n");
+		emit("pop eax\n");
+		emit("add eax,byte 2\n");
+		/*	maskaddress("eax");*/ /*this case would force a split write anyway */
+		emit("xor edx,edx\n");	  /* data */
+		emit("mov dx,[xSP+%d]\n",airlock_stacksize);
+		align_stack(12, x86cx);
+		if(use_stack){
+			emit("push ebx\n");
+			emit("push edx\n");
+			emit("push eax\n");
+		}
+	} else {
+		if(win64) {
+			emit("pop r8\n");
+			emit("pop rcx\n");
+			emit("add rcx,byte 2\n");
+			emit("xor edx,edx\n");
+			emit("mov dx,[xSP+%d]\n",airlock_stacksize);
+		} else {
+			emit("pop rdx\n");
+			emit("pop rdi\n");
+			emit("add rdi,byte 2\n");
+			emit("xor rsi,rsi\n");
+			emit("mov si,[xSP+%d]\n",airlock_stacksize);
+		}
+		align_stack(0, NULL);
 	}
-	emit("call dword[ebx+8]\n");
-	if(use_stack)emit("add esp,byte 12\n");
+	emit("call PTR[%s + dr_memorycall]\n", REGARG3);
+	restore_stack(12, x86cx);
 	airlock_enter();
 
 	emit("writel_end:\n");
-	emit("pop ecx\n");
-	emit("mov edx,[__access_address]\n");
+	emit("pop xCX\n");
+	emit("mov edx,[__access_address RIP]\n");
 	emit("ret\n");
 
 	emit("writel_split:\n");
-	emit("sub edx,[ecx]\n");
-	emit("add edx,[ecx+12]\n");
-	emit("mov cx,[esp+2]\n");
-	emit("mov [edx-2],cx\n");
-	emit("mov edx,[esp+4]\n");
-	emit("add edx,byte 2\n");
+	emit("push xDX\n");
+	emit("sub edx,[xCX + dr_lowaddr]\n");
+	emit("add xDX,[xCX + dr_userdata]\n");
+	emit("mov cx,[xSP+2]\n");
+	emit("mov [xDX-2],cx\n");
+	emit("pop xDX\n");
 	emit("jmp writew_top\n");
 
 	emit("writel_iosplit:\n");
 	/* --- we have:
 	** index in ecx
-	** address in edx
+	** address+2 in edx
 	** value in [esp]
 	** --- we want:
 	** index in anything (saved first)
@@ -1843,21 +2299,39 @@ emit("rol ecx,16\n");						// Stef Fix (Gens)
 	** value in edx
 	*/
 	airlock_exit();
-	emit("mov ebx,ecx\n");      /* pointer to structure */
-	emit("mov eax,edx\n");      /* address */
-	emit("xor edx,edx\n");      /* data */
-	emit("mov dx,[esp+%d]\n",airlock_stacksize+2);
-	if(use_stack){
-		emit("push ebx\n");
-		emit("push edx\n");
-		emit("push eax\n");
+	emit("push xDX\n");
+	emit("sub edx,byte 2\n");
+	if(!x64) {
+		emit("mov ebx,ecx\n");		/* pointer to structure */
+		emit("mov eax,edx\n");		/* address */
+		emit("xor edx,edx\n");		/* data */
+		emit("mov dx,[xSP+%d]\n",airlock_stacksize+4+2);
+		align_stack(12, x86cx);
+		if(use_stack){
+			emit("push ebx\n");
+			emit("push edx\n");
+			emit("push eax\n");
+		}
+	} else {
+		if(win64) {
+			emit("mov r8,rcx\n");
+			emit("mov rcx,rdx\n");
+			emit("xor rdx,rdx\n");
+			emit("mov dx,[xSP+%d]\n",airlock_stacksize+8+2);
+		} else {
+			emit("mov rdi,rdx\n");
+			emit("xor rsi,rsi\n");
+			emit("mov si,[xSP+%d]\n",airlock_stacksize+8+2);
+			emit("mov rdx,rcx\n");
+		}
+		align_stack(0, NULL);
 	}
-	emit("call dword[ebx+8]\n");
-	if(use_stack)emit("add esp,byte 12\n");
+	
+	emit("call PTR[%s + dr_memorycall]\n", REGARG3);
+	restore_stack(12, x86dx);
+	emit("pop xDX\n");
 	airlock_enter();
 
-	emit("mov edx,[esp+4]\n");
-	emit("add edx,byte 2\n");
 	emit("jmp writew_top\n");
 }
 
@@ -1877,16 +2351,16 @@ static void gen_group_12_exception(void) {
 		emit("mov byte[__loopmode],0\n");
 	}
 	if(cputype >= 68010) {
-		emit("push edx\n");
+		emit("push xDX\n");
 		emit("add edx,[__vbr]\n");
 	}
 	emit("call readmemorydword\n");
 	if(cputype >= 68010) {
-		emit("pop edx\n");
+		emit("pop xDX\n");
 	}
-	emit("push ecx\n");/* dest. PC */
+	emit("push xCX\n"); /* dest. PC */
 	sr2cx();
-	emit("push ecx\n");/* old SR */
+	emit("push xCX\n"); /* old SR */
 	supervisor();
 	/*
 	** Exception handlers do not like being traced, so clear the SR trace
@@ -1896,12 +2370,12 @@ static void gen_group_12_exception(void) {
 	** call attention to other unrelated tricky bits.
 	*/
 	emit("and byte[__sr+1],27h\n");
-	emit("mov byte[__trace_trickybit],0\n");
+	emit("mov byte[__trace_trickybit RIP],0\n");
 
-	emit("mov ecx,esi\n");
-	emit("sub ecx,ebp\n");
+	emit("mov xCX,xSI\n");
+	emit("sub xCX,xBP\n");
 	if(cputype >= 68010) {
-		emit("push ecx\n");/* old PC */
+		emit("push xCX\n"); /* old PC */
 		emit("mov ecx,edx\n");
 	}
 	emit("mov edx,[__a7]\n");
@@ -1909,15 +2383,15 @@ static void gen_group_12_exception(void) {
 		emit("and ecx,0FFCh\n");/* Format code */
 		emit("sub edx,byte 2\n");
 		emit("call writememoryword\n");
-		emit("pop ecx\n");
+		emit("pop xCX\n");
 	}
 	emit("sub edx,byte 4\n");
 	emit("call writememorydword\n");
-	emit("pop ecx\n");/* old SR */
+	emit("pop xCX\n");	/* old SR */
 	emit("sub edx,byte 2\n");
 	emit("call writememoryword\n");
 	emit("mov [__a7],edx\n");
-	emit("pop esi\n");/* dest. PC */
+	emit("pop xSI\n");	/* dest. PC */
 	emit("ret\n");
 }
 
@@ -1927,7 +2401,7 @@ static void gen_group_12_exception(void) {
 static void gen_privilege_violation(void){
 	align(16);
 	emit("privilege_violation:\n");
-	emit("sub esi,byte 2\n");
+	emit("sub xSI,byte 2\n");
 	emit("mov edx,20h\n");
 	emit("call group_1_exception\n");
 	perform_cached_rebase();
@@ -1961,21 +2435,21 @@ static void selftest(int size) {
 /* Get condition: Less Than (N^V)
 ** If true, the x86 sign flag will be set */
 static void getcondition_l_s_ns(void) {
-	emit("push eax\n");
+	emit("push xAX\n");
 	emit("neg al\n");
 	emit("xor al,ah\n");
-	emit("pop eax\n");
+	emit("pop xAX\n");
 }
 
 /* Get condition: Less Than or Equal ((N^V)|Z)
 ** If true, the x86 sign flag will be set */
 static void getcondition_le_s_ns(void) {
-	emit("push eax\n");
+	emit("push xAX\n");
 	emit("neg al\n");
 	emit("xor al,ah\n");
 	emit("add ah,ah\n");
 	emit("or al,ah\n");
-	emit("pop eax\n");
+	emit("pop xAX\n");
 }
 
 static char optcc[5];
@@ -2083,7 +2557,7 @@ static void flag_to_z(char *f) {
 
 /* carry to X flag */
 static void c2x(void) {
-	emit("setc [__xflag]\n");
+	emit("setc [__xflag RIP]\n");
 }
 
 /* with previous flags in another register, adjust for non-changing zero */
@@ -2108,17 +2582,17 @@ static void privilegecheck(void) {
 /*
 ** There are five types of EA activity:
 **
-** 1. Read:       precalc -> read -> postcalc
-** 2. Write:      precalc -> write -> postcalc
-** 3. R-M-W:      precalc -> read -> (modify) -> write -> postcalc
-** 4. Move:       Read followed by Write
-** 5. Control:    precalc
+** 1. Read:		  precalc -> read -> postcalc
+** 2. Write:	  precalc -> write -> postcalc
+** 3. R-M-W:	  precalc -> read -> (modify) -> write -> postcalc
+** 4. Move:		  Read followed by Write
+** 5. Control:	  precalc
 */
 
 /* Calculate address */
 static void ea_step_precalc(int size, enum eamode mode, int reg) {
 	char regs[100];
-	if(reg == -1) sprintf(regs, "ebx*4");
+	if(reg == -1) sprintf(regs, "xBX*4");
 	else sprintf(regs, "%d", reg * 4);
 	switch(mode) {
 	case dreg: case areg:
@@ -2142,8 +2616,8 @@ static void ea_step_precalc(int size, enum eamode mode, int reg) {
 		}
 		break;
 	case adsp:
-		emit("movsx edx,word[esi]\n");
-		emit("add esi,byte 2\n");
+		emit("movsx edx,word[xSI]\n");
+		emit("add xSI,byte 2\n");
 		emit("add edx,[__areg+%s]\n", regs);
 		break;
 	case axdp:
@@ -2151,25 +2625,25 @@ static void ea_step_precalc(int size, enum eamode mode, int reg) {
 		emit("add edx,[__areg+%s]\n", regs);
 		break;
 	case absw:
-		emit("movsx edx,word[esi]\n");
-		emit("add esi,byte 2\n");
+		emit("movsx edx,word[xSI]\n");
+		emit("add xSI,byte 2\n");
 		break;
 	case absl:
-		emit("mov edx,dword[esi]\n");
-		emit("add esi,byte 4\n");
+		emit("mov edx,dword[xSI]\n");
+		emit("add xSI,byte 4\n");
 		emit("rol edx,16\n");
 		break;
 	case pcdp:
-		emit("movsx edx,word[esi]\n");
-		emit("add edx,esi\n");
-		emit("sub edx,ebp\n");
-		emit("add esi,byte 2\n");
+		emit("movsx xDX,word[xSI]\n");
+		emit("add xDX,xSI\n");
+		emit("sub xDX,xBP\n");
+		emit("add xSI,byte 2\n");
 		break;
 	case pcxd:
 		emit("call decode_ext\n");
-		emit("add edx,esi\n");
-		emit("sub edx,ebp\n");
-		emit("sub edx,byte 2\n");
+		emit("add xDX,xSI\n");
+		emit("sub xDX,xBP\n");
+		emit("sub xDX,byte 2\n");
 		break;
 	case immd:
 		break;
@@ -2181,7 +2655,7 @@ static void ea_step_precalc(int size, enum eamode mode, int reg) {
 
 static void ea_step_read(int size, enum eamode mode, int reg) {
 	char regs[100];
-	if(reg == -1) sprintf(regs, "ebx*4");
+	if(reg == -1) sprintf(regs, "xBX*4");
 	else sprintf(regs, "%d", reg * 4);
 	switch(mode) {
 	case dreg: emit("mov ecx,[__dreg+%s]\n", regs); break;
@@ -2196,12 +2670,12 @@ static void ea_step_read(int size, enum eamode mode, int reg) {
 		switch(size) {
 		case 1:
 		case 2:
-			emit("mov cx,[esi]\n");
-			emit("add esi,byte 2\n");
+			emit("mov cx,[xSI]\n");
+			emit("add xSI,byte 2\n");
 			break;
 		case 4:
-			emit("mov ecx,[esi]\n");
-			emit("add esi,byte 4\n");
+			emit("mov ecx,[xSI]\n");
+			emit("add xSI,byte 4\n");
 			emit("rol ecx,16\n");
 			break;
 		default:
@@ -2221,7 +2695,7 @@ static void ea_step_read(int size, enum eamode mode, int reg) {
 */
 static void ea_step_read_signword(enum eamode mode, int reg) {
 	char regs[100];
-	if(reg == -1) sprintf(regs, "ebx*4");
+	if(reg == -1) sprintf(regs, "xBX*4");
 	else sprintf(regs, "%d", reg * 4);
 	switch(mode) {
 	case dreg: emit("movsx ecx,word[__dreg+%s]\n", regs); break;
@@ -2234,8 +2708,8 @@ static void ea_step_read_signword(enum eamode mode, int reg) {
 		emit("movsx ecx,cx\n");
 		break;
 	case immd:
-		emit("movsx ecx,word[esi]\n");
-		emit("add esi,byte 2\n");
+		emit("movsx ecx,word[xSI]\n");
+		emit("add xSI,byte 2\n");
 		break;
 	default:
 		emit("#error ea_step_read_signword\n");
@@ -2245,7 +2719,7 @@ static void ea_step_read_signword(enum eamode mode, int reg) {
 
 static void ea_step_write(int size, enum eamode mode, int reg) {
 	char regs[100];
-	if(reg == -1) sprintf(regs, "ebx*4");
+	if(reg == -1) sprintf(regs, "xBX*4");
 	else sprintf(regs, "%d", reg * 4);
 	switch(mode) {
 	case dreg:
@@ -2264,7 +2738,7 @@ static void ea_step_write(int size, enum eamode mode, int reg) {
 
 static void ea_step_postcalc(int size, enum eamode mode, int reg) {
 	char regs[100];
-	if(reg == -1) sprintf(regs, "ebx*4");
+	if(reg == -1) sprintf(regs, "xBX*4");
 	else sprintf(regs, "%d", reg * 4);
 	switch(mode) {
 	case ainc:
@@ -2302,29 +2776,29 @@ static void ea_step_postcalc(int size, enum eamode mode, int reg) {
 
 static void ea_load(int size, enum eamode mode, int reg) {
 	ea_step_precalc (size, mode, reg);
-	ea_step_read    (size, mode, reg);
+	ea_step_read	(size, mode, reg);
 	ea_step_postcalc(size, mode, reg);
 }
 
 static void ea_load_signword(enum eamode mode, int reg) {
-	ea_step_precalc      (2, mode, reg);
-	ea_step_read_signword(   mode, reg);
-	ea_step_postcalc     (2, mode, reg);
+	ea_step_precalc		 (2, mode, reg);
+	ea_step_read_signword(	 mode, reg);
+	ea_step_postcalc	 (2, mode, reg);
 }
 
 static void ea_store(int size, enum eamode mode, int reg) {
 	ea_step_precalc (size, mode, reg);
-	ea_step_write   (size, mode, reg);
+	ea_step_write	(size, mode, reg);
 	ea_step_postcalc(size, mode, reg);
 }
 
 static void ea_rmw_load(int size, enum eamode mode, int reg) {
 	ea_step_precalc (size, mode, reg);
-	ea_step_read    (size, mode, reg);
+	ea_step_read	(size, mode, reg);
 }
 
 static void ea_rmw_store(int size, enum eamode mode, int reg) {
-	ea_step_write   (size, mode, reg);
+	ea_step_write	(size, mode, reg);
 	ea_step_postcalc(size, mode, reg);
 }
 
@@ -2409,6 +2883,7 @@ static int main_ea_cycles_nofetch(void){
 static void prefixes(void) {
 	/* Basic stuff - banner, variable section, API */
 	gen_banner();
+	gen_macros();
 	gen_variables();
 	gen_interface();
 	/* Internal functions - PC rebasing, I/O, etc. */
@@ -2644,8 +3119,8 @@ static void i_move_from_ccr(void){
 
 static void op_to_ccr(char*op){
 	ccr2cl();
-	emit("%s cl,[esi]\n",op);
-	emit("add esi,byte 2\n");
+	emit("%s cl,[xSI]\n",op);
+	emit("add xSI,byte 2\n");
 	cl2ccr();
 	/* No loop mode */
 	ret_timing((cputype==68010)?16:20);
@@ -2654,18 +3129,18 @@ static void op_to_ccr(char*op){
 static void op_to_sr(char*op){
 	privilegecheck();
 	sr2cx();
-	emit("%s cx,[esi]\n",op);
-	emit("add esi,byte 2\n");
+	emit("%s cx,[xSI]\n",op);
+	emit("add xSI,byte 2\n");
 	cx2sr();
 	/* No loop mode */
 	/* Check PPL and trace flag */
 	ret_timing_checkpoint((cputype==68010)?16:20);
 }
 
-static void  i_ori_ccr(void){op_to_ccr("or" );}
+static void	 i_ori_ccr(void){op_to_ccr("or" );}
 static void i_andi_ccr(void){op_to_ccr("and");}
 static void i_eori_ccr(void){op_to_ccr("xor");}
-static void  i_ori_sr (void){op_to_sr ("or" );}
+static void	 i_ori_sr (void){op_to_sr ("or" );}
 static void i_andi_sr (void){op_to_sr ("and");}
 static void i_eori_sr (void){op_to_sr ("xor");}
 
@@ -2743,7 +3218,7 @@ static void op_quick(char*op){
 	selective_usereg();
 	if(main_eamode==dreg){
 		emit(
-			"%s %s[__dreg+ebx*4],byte %d\n",
+			"%s %s[__dreg+xBX*4],byte %d\n",
 			op,sizename[main_size],quickvalue[main_qv]
 		);
 		flags();
@@ -2751,7 +3226,7 @@ static void op_quick(char*op){
 		cycles=4;
 	}else if(main_eamode==areg){
 		emit(
-			"%s dword[__areg+ebx*4],byte %d\n",
+			"%s dword[__areg+xBX*4],byte %d\n",
 			op,quickvalue[main_qv]
 		);
 		cycles=4;
@@ -2893,8 +3368,8 @@ static void i_or_ea (void){op_to_ea("or" ,1);}
 /*
 ** c1: Total cycles for #,Dn (byte/word)
 ** c2: Total cycles for #,Dn (long)
-** c3: Basic cycles for #,M  (byte/word)
-** c4: Basic cycles for #,M  (long)
+** c3: Basic cycles for #,M	 (byte/word)
+** c4: Basic cycles for #,M	 (long)
 */
 static void im_to_ea(char*op,int wback,int affectx,int logical,
 	int c1,int c2,int c3,int c4){
@@ -2903,18 +3378,18 @@ static void im_to_ea(char*op,int wback,int affectx,int logical,
 	switch(main_size){
 	case 1:
 	case 2:
-		emit("mov cx,[esi]\n");
-		emit("add esi,byte 2\n");
+		emit("mov cx,[xSI]\n");
+		emit("add xSI,byte 2\n");
 		break;
 	case 4:
-		emit("mov ecx,[esi]\n");
+		emit("mov ecx,[xSI]\n");
 		emit("rol ecx,16\n");
-		emit("add esi,byte 4\n");
+		emit("add xSI,byte 4\n");
 		break;
 	default:break;
 	}
 	if(main_eamode==dreg){
-		emit("%s [__dreg+ebx*4],%s\n",
+		emit("%s [__dreg+xBX*4],%s\n",
 			op,x86cx[main_size]
 		);
 		if(logical){
@@ -2925,16 +3400,16 @@ static void im_to_ea(char*op,int wback,int affectx,int logical,
 		if(affectx)c2x();
 		if(main_size<4)cycles=c1;else cycles=c2;
 	}else{
-		emit("push ecx\n");
+		emit("push xCX\n");
 		if(wback)main_ea_rmw_load();else main_ea_load();
-		emit("%s %s,[esp]\n",op,x86cx[main_size]);
+		emit("%s %s,[xSP]\n",op,x86cx[main_size]);
 		if(logical){
 			flags_v0();
 		}else{
 			flags();
 		}
 		if(affectx)c2x();
-		emit("add esp,byte 4\n");
+		emit("add xSP,byte PTRSIZE\n");
 		if(wback)main_ea_rmw_store();
 		if(main_size<4)cycles=c3;else cycles=c4;
 		cycles+=main_ea_cycles();
@@ -2972,7 +3447,7 @@ static void flick_reg(char*op,int needxf,int affectx,int asl,int rotate){
 		flags_v0();
 		if(needxf){/* ROXL/ROXR: Set C flag equal to X */
 			emit("and ah,0FEh\n");
-			emit("or ah,[__xflag]\n");
+			emit("or ah,[__xflag RIP]\n");
 		}
 		ret_timing(cycles);
 		/* Shift count non-zero */
@@ -2987,7 +3462,7 @@ static void flick_reg(char*op,int needxf,int affectx,int asl,int rotate){
 	if(asl){
 		switch(tmps[0]){
 		case 'c':/* register shift count */
-			emit("mov edx,[__dreg+ebx*4]\n");
+			emit("mov edx,[__dreg+xBX*4]\n");
 			emit("mov al,0\n");/* overflow starts at 0 */
 			emit("ln%d:\n",linenum);
 			emit("add %s,%s\n",
@@ -2998,22 +3473,22 @@ static void flick_reg(char*op,int needxf,int affectx,int asl,int rotate){
 			emit("or al,ch\n");/* add overflow */
 			emit("dec cl\n");
 			emit("jnz short ln%d\n",linenum);linenum++;
-			emit("mov [__dreg+ebx*4],%s\n",x86dx[main_size]);
+			emit("mov [__dreg+xBX*4],%s\n",x86dx[main_size]);
 			if(affectx){
 				emit("mov cl,ah\n");
 				emit("and cl,1\n");
-				emit("mov [__xflag],cl\n");
+				emit("mov [__xflag RIP],cl\n");
 			}
 			break;
 		case '1':/* immediate shift count ==1 */
-			emit("sal %s[__dreg+ebx*4],1\n",
+			emit("sal %s[__dreg+xBX*4],1\n",
 				sizename[main_size]
 			);
 			flags();
 			if(affectx)c2x();
 			break;
 		default:/* immediate shift count >1 */
-			emit("mov edx,[__dreg+ebx*4]\n");
+			emit("mov edx,[__dreg+xBX*4]\n");
 			emit("mov al,0\n");/* overflow starts at 0 */
 			for(i='1';i<=tmps[0];i++){
 				emit("add %s,%s\n",
@@ -3026,19 +3501,19 @@ static void flick_reg(char*op,int needxf,int affectx,int asl,int rotate){
 				emit("seto ch\n");
 				emit("or al,ch\n");/* add overflow */
 			}
-			emit("mov [__dreg+ebx*4],%s\n",x86dx[main_size]);
+			emit("mov [__dreg+xBX*4],%s\n",x86dx[main_size]);
 			if(affectx){
 				emit("mov cl,ah\n");
 				emit("and cl,1\n");
-				emit("mov [__xflag],cl\n");
+				emit("mov [__xflag RIP],cl\n");
 			}
 			break;
 		}
 	}else{
 		if(rotate){
-			emit("mov edx,[__dreg+ebx*4]\n");
+			emit("mov edx,[__dreg+xBX*4]\n");
 			if(needxf){
-				emit("mov al,[__xflag]\n");
+				emit("mov al,[__xflag RIP]\n");
 			}else{
 				emit("mov al,0\n");
 			}
@@ -3073,7 +3548,7 @@ static void flick_reg(char*op,int needxf,int affectx,int asl,int rotate){
 			break;
 	}
 
-/********     End Fix     *********/
+/********	  End Fix	  *********/
 
 			emit("adc al,al\n");
 			emit("or %s,%s\n",
@@ -3082,13 +3557,13 @@ static void flick_reg(char*op,int needxf,int affectx,int asl,int rotate){
 			emit("lahf\n");
 			emit("or ah,al\n");
 			if(affectx){
-				emit("mov [__xflag],al\n");
+				emit("mov [__xflag RIP],al\n");
 			}
 			emit("mov al,0\n");
-			emit("mov [__dreg+ebx*4],%s\n",x86dx[main_size]);
+			emit("mov [__dreg+xBX*4],%s\n",x86dx[main_size]);
 		}else{
 			if(needxf){
-				emit("mov al,[__xflag]\n");
+				emit("mov al,[__xflag RIP]\n");
 			}else{
 				emit("mov al,0\n");
 			}
@@ -3104,13 +3579,13 @@ static void flick_reg(char*op,int needxf,int affectx,int asl,int rotate){
 			if(needxf){
 				emit("shr al, 1\n");
 			}
-			emit("%s%c %s[__dreg+ebx*4], 31\n", op,direction[main_dr],sizename[main_size]);
+			emit("%s%c %s[__dreg+xBX*4], 31\n", op,direction[main_dr],sizename[main_size]);
 			emit("jmp short ln%d\n",linenum + 1);
 			emit("ln%d:\n",linenum); linenum++;
 			if(needxf){
 				emit("shr al, 1\n");
 			}
-			emit("%s%c %s[__dreg+ebx*4],%s\n", op,direction[main_dr],sizename[main_size],tmps);
+			emit("%s%c %s[__dreg+xBX*4],%s\n", op,direction[main_dr],sizename[main_size],tmps);
 			emit("ln%d:\n",linenum); linenum++;
 			break;
 
@@ -3118,11 +3593,11 @@ static void flick_reg(char*op,int needxf,int affectx,int asl,int rotate){
 			if(needxf){
 				emit("shr al, 1\n");
 			}
-			emit("%s%c %s[__dreg+ebx*4],%s\n", op,direction[main_dr],sizename[main_size],tmps);
+			emit("%s%c %s[__dreg+xBX*4],%s\n", op,direction[main_dr],sizename[main_size],tmps);
 			break;
 	}
 
-/********     End Fix     *********/
+/********	  End Fix	  *********/
 
 			emit("lahf\n");
 			if(affectx)c2x();
@@ -3144,7 +3619,7 @@ static void flick_mem(char*op,int needxf,int affectx,int vf,int rotate){
 	selective_usereg();
 	main_ea_rmw_load();
 	if(needxf){
-		emit("mov al,[__xflag]\n");
+		emit("mov al,[__xflag RIP]\n");
 		emit("shr al,1\n");
 	}else{
 		if(rotate)emit("mov al,0\n");
@@ -3155,7 +3630,7 @@ static void flick_mem(char*op,int needxf,int affectx,int vf,int rotate){
 		emit("test cx,cx\n");
 		emit("lahf\n");
 		emit("or ah,al\n");
-		if(affectx)emit("mov [__xflag],al\n");
+		if(affectx)emit("mov [__xflag RIP],al\n");
 		emit("mov al,0\n");
 	}else{
 		if(vf){
@@ -3188,8 +3663,8 @@ static void i_rxx_mem(void){flick_mem("rc",1,1,0,1);}
 static int created_bra_b=0;
 static void i_bra_b(void){
 	if(!created_bra_b){emit("r_bra_b:\n");created_bra_b=1;}
-	emit("movsx ebx,bl\n");
-	emit("add esi,ebx\n");
+	emit("movsx xBX,bl\n");
+	emit("add xSI,xBX\n");
 	emit("xor ebx,ebx\n");
 	ret_timing(10);
 }
@@ -3197,28 +3672,28 @@ static void i_bra_b(void){
 static int created_bra_w=0;
 static void i_bra_w(void){
 	if(!created_bra_w){emit("r_bra_w:\n");created_bra_w=1;}
-	emit("movsx ebx,word[esi]\n");
-	emit("add esi,ebx\n");
+	emit("movsx xBX,word[xSI]\n");
+	emit("add xSI,xBX\n");
 	emit("xor ebx,ebx\n");
 	ret_timing(10);
 }
 
 static void i_bsr_b(void){
-	emit("movsx ebx,bl\n");
-	emit("mov ecx,esi\n");
-	emit("sub ecx,ebp\n");
-	emit("add esi,ebx\n");
+	emit("movsx xBX,bl\n");
+	emit("mov xCX,xSI\n");
+	emit("sub xCX,xBP\n");
+	emit("add xSI,xBX\n");
 	emit("xor ebx,ebx\n");
 	ea_store(4,adec,7);
 	ret_timing(18);
 }
 
 static void i_bsr_w(void){
-	emit("movsx ebx,word[esi]\n");
-	emit("mov ecx,esi\n");
-	emit("add ecx,byte 2\n");
-	emit("sub ecx,ebp\n");
-	emit("add esi,ebx\n");
+	emit("movsx xBX,word[xSI]\n");
+	emit("mov xCX,xSI\n");
+	emit("add xCX,byte 2\n");
+	emit("sub xCX,xBP\n");
+	emit("add xSI,xBX\n");
 	emit("xor ebx,ebx\n");
 	ea_store(4,adec,7);
 	ret_timing(18);
@@ -3233,7 +3708,7 @@ static void i_bcc_b(void){
 static void i_bcc_w(void){
 	getcondition(main_cc);
 	emit("j%s near r_bra_w\n",optcc);
-	emit("add esi,byte 2\n");/* skip relative offset */
+	emit("add xSI,byte 2\n");/* skip relative offset */
 	ret_timing(12);
 }
 
@@ -3242,18 +3717,18 @@ static void i_dbra(void){
 	emit("r_dbra:\n");
 	usereg();
 	if(cputype==68010){
-		emit("movsx ecx,word[esi]\n");
-		emit("cmp ecx,byte -4\n");
+		emit("movsx xCX,word[xSI]\n");
+		emit("cmp xCX,byte -4\n");
 		emit("je short r_loopmode_dbra\n");
 
 		/* Regular DBRA */
 		emit("r_regular_dbra:\n");
-		emit("sub word[__dreg+ebx*4],byte 1\n");
+		emit("sub word[__dreg+xBX*4],byte 1\n");
 		emit("jc short r_dbra_expire\n");
-		emit("add esi,ecx\n");
+		emit("add xSI,xCX\n");
 		ret_timing(10);
 		emit("r_dbra_expire:\n");
-		emit("add esi,byte 2\n");
+		emit("add xSI,byte 2\n");
 		ret_timing(16);
 
 		/* Loop mode DBRA */
@@ -3263,12 +3738,12 @@ static void i_dbra(void){
 		emit("mov byte[__loopmode],1\n");
 		emit("jmp short r_regular_dbra\n");
 		emit("r_loopmode_dbra_inloop:\n");
-		emit("sub word[__dreg+ebx*4],byte 1\n");
+		emit("sub word[__dreg+xBX*4],byte 1\n");
 		emit("jc short r_loopmode_dbra_expire\n");
 
 		/* Continue */
-		emit("mov bx,word[esi-4]\n");
-		emit("add esi,ecx\n");
+		emit("mov bx,word[xSI-4]\n");
+		emit("add xSI,xCX\n");
 		/* Subtract continuation cycles */
 		emit("mov cl,byte[__looptbl+ebx]\n");
 		emit("and ecx,byte 0Eh\n");
@@ -3277,13 +3752,13 @@ static void i_dbra(void){
 
 		/* Expire */
 		emit("r_loopmode_dbra_expire:\n");
-		emit("mov bx,word[esi-4]\n");
+		emit("mov bx,word[xSI-4]\n");
 		emit("mov byte[__loopmode],0\n");
 		/* Subtract continuation and extra expiration cycles */
 		emit("mov cl,byte[__looptbl+ebx]\n");
 		emit("mov ebx,ecx\n");
 		emit("rol cl,2\n");
-		emit("add esi,byte 2\n");
+		emit("add xSI,byte 2\n");
 		emit("and ebx,byte 0Eh\n");
 		emit("and ecx,byte 06h\n");
 		emit("sub edi,ebx\n");
@@ -3292,25 +3767,25 @@ static void i_dbra(void){
 
 		/* Terminate (visited externally by i_dbcc) */
 		emit("r_dbra_terminate:\n");
-		emit("cmp word[esi],byte -4\n");
+		emit("cmp word[xSI],byte -4\n");
 		emit("jne short r_dbra_terminate_regular\n");
 		emit("cmp byte[__loopmode],0\n");
 		emit("je short r_dbra_terminate_regular\n");
-		emit("mov bx,word[esi-4]\n");
+		emit("mov bx,word[xSI-4]\n");
 		emit("mov byte[__loopmode],0\n");
 		/* Subtract termination cycles */
 		emit("mov cl,byte[__looptbl+ebx]\n");
 		emit("shr cl,3\n");
-		emit("add esi,byte 2\n");
+		emit("add xSI,byte 2\n");
 		emit("and ecx,byte 0Eh\n");
 		emit("sub edi,ecx\n");
 		ret_timing(0);
 		emit("r_dbra_terminate_regular:\n");
 		ret_timing(10);
 	}else{
-		emit("sub word[__dreg+ebx*4],byte 1\n");
+		emit("sub word[__dreg+xBX*4],byte 1\n");
 		emit("jnc near r_bra_w\n");
-		emit("add esi,byte 2\n");
+		emit("add xSI,byte 2\n");
 		ret_timing(14);
 	}
 }
@@ -3322,7 +3797,7 @@ static void i_dbcc(void){
 	if(cputype==68010){
 		emit("jmp r_dbra_terminate\n");
 	}else{
-		emit("add esi,byte 2\n");
+		emit("add xSI,byte 2\n");
 		ret_timing(12);
 	}
 }
@@ -3386,12 +3861,12 @@ static void bitop(int static_cycles){
 		if(!main_cc){/* BTST */
 			emit("mov edx,1\n");
 			emit("shl edx,cl\n");
-			emit("test [__dreg+ebx*4],edx\n");
+			emit("test [__dreg+xBX*4],edx\n");
 			flag_to_z("z");
 		}else{
 			emit("mov edx,1\n");
 			emit("shl edx,cl\n");
-			emit("mov ecx,[__dreg+ebx*4]\n");
+			emit("mov ecx,[__dreg+xBX*4]\n");
 			emit("test ecx,edx\n");
 			flag_to_z("z");
 			switch(main_cc){
@@ -3400,7 +3875,7 @@ static void bitop(int static_cycles){
 			case 3:emit("or ecx,edx\n");break;
 			default:break;
 			}
-			emit("mov [__dreg+ebx*4],ecx\n");
+			emit("mov [__dreg+xBX*4],ecx\n");
 		}
 		cycles=6+static_cycles;
 		if(main_cc)cycles+=2;
@@ -3408,19 +3883,19 @@ static void bitop(int static_cycles){
 	}else{
 		main_size=1;
 		if(!main_cc){
-			emit("push ecx\n");
+			emit("push xCX\n");
 			main_ea_load();
 			emit("mov edx,ecx\n");
-			emit("pop ecx\n");
+			emit("pop xCX\n");
 			emit("inc cl\n");
 			emit("shr dl,cl\n");
 			flag_to_z("nc");
 		}else{
 			emit("mov dl,1\n");
 			emit("shl dl,cl\n");
-			emit("push edx\n");
+			emit("push xDX\n");
 			main_ea_rmw_load();
-			emit("xchg edx,[esp]\n");
+			emit("xchg xDX,[xSP]\n");
 			emit("test cl,dl\n");
 			flag_to_z("z");
 			switch(main_cc){
@@ -3429,7 +3904,7 @@ static void bitop(int static_cycles){
 			case 3:emit("or cl,dl\n");break;
 			default:break;
 			}
-			emit("pop edx\n");
+			emit("pop xDX\n");
 			main_ea_rmw_store();
 		}
 		cycles=4+static_cycles+main_ea_cycles();
@@ -3441,8 +3916,8 @@ static void bitop(int static_cycles){
 
 /* called 35 times */
 static void i_bitop_imm(void){
-	emit("mov cl,[esi]\n");
-	emit("add esi,byte 2\n");
+	emit("mov cl,[xSI]\n");
+	emit("add xSI,byte 2\n");
 	bitop(4);
 }
 
@@ -3476,8 +3951,8 @@ static void i_jsr(void){
 	int cycles=0;
 	selective_usereg();
 	main_ea_control();
-	emit("mov ecx,esi\n");
-	emit("sub ecx,ebp\n");
+	emit("mov xCX,xSI\n");
+	emit("sub xCX,xBP\n");
 	emit("mov esi,edx\n");
 	perform_cached_rebase();
 	ea_store(4,adec,7);
@@ -3507,7 +3982,7 @@ static void i_rts(void){
 static void i_rtd(void){
 	emit("mov edx,[__a7]\n");
 	emit("call readmemorydword\n");
-	emit("movsx ebx,word[esi]\n");
+	emit("movsx xBX,word[xSI]\n");
 	emit("add edx,ebx\n");
 	emit("mov esi,ecx\n");
 	emit("add edx,byte 4\n");
@@ -3639,10 +4114,10 @@ static void i_nop(void){
 static void i_movem_control(void){
 	int cycles=0;
 	int myline=linenum;linenum+=2;
-	emit("push eax\n");
+	emit("push xAX\n");
 	selective_usereg();
-	emit("mov ax,[esi]\n");
-	emit("add esi,byte 2\n");
+	emit("mov ax,[xSI]\n");
+	emit("add xSI,byte 2\n");
 	main_ea_control();
 	emit("xor ebx,ebx\n");
 	emit("ln%d:\n",myline);
@@ -3657,7 +4132,7 @@ static void i_movem_control(void){
 		case absl:cycles=16;break;
 		default:break;
 		}
-		emit("mov ecx,[__reg+ebx]\n");
+		emit("mov ecx,[__reg+xBX]\n");
 		emit("call writememory%s\n",sizename[main_size]);
 	}else{/*memory->register*/
 		switch(main_eamode){
@@ -3674,7 +4149,7 @@ static void i_movem_control(void){
 		}
 		emit("call readmemory%s\n",sizename[main_size]);
 		if(main_size==2)emit("movsx ecx,cx\n");
-		emit("mov [__reg+ebx],ecx\n");
+		emit("mov [__reg+xBX],ecx\n");
 	}
 	emit("add edx,byte %d\n",main_size);
 	emit("sub edi,byte %d\n",main_size*2);
@@ -3682,81 +4157,81 @@ static void i_movem_control(void){
 	emit("add ebx,byte 4\n");
 	emit("cmp ebx,byte 64\n");
 	emit("jne short ln%d\n",myline);
-	emit("pop eax\n");
+	emit("pop xAX\n");
 	ret_timing(cycles);
 }
 
 static void i_movem_postinc(void){
 	int myline=linenum;linenum+=2;
 	usereg();
-	emit("push eax\n");
-	emit("mov ax,[esi]\n");
-	emit("add esi,byte 2\n");
-	emit("mov edx,[__areg+ebx*4]\n");
-	emit("push ebx\n");
+	emit("push xAX\n");
+	emit("mov ax,[xSI]\n");
+	emit("add xSI,byte 2\n");
+	emit("mov edx,[__areg+xBX*4]\n");
+	emit("push xBX\n");
 	emit("xor ebx,ebx\n");
 	emit("ln%d:\n",myline);
 	emit("shr eax,1\n");
 	emit("jnc short ln%d\n",myline+1);
 	emit("call readmemory%s\n",sizename[main_size]);
 	if(main_size==2)emit("movsx ecx,cx\n");
-	emit("mov [__reg+ebx],ecx\n");
+	emit("mov [__reg+xBX],ecx\n");
 	emit("add edx,byte %d\n",main_size);
 	emit("sub edi,byte %d\n",main_size*2);
 	emit("ln%d:\n",myline+1);
 	emit("add ebx,byte 4\n");
 	emit("cmp ebx,byte 64\n");
 	emit("jne short ln%d\n",myline);
-	emit("pop ebx\n");
-	emit("pop eax\n");
-	emit("mov [__areg+ebx*4],edx\n");
+	emit("pop xBX\n");
+	emit("pop xAX\n");
+	emit("mov [__areg+xBX*4],edx\n");
 	ret_timing(12);
 }
 
 static void i_movem_predec(void){
 	int myline=linenum;linenum+=2;
 	usereg();
-	emit("push eax\n");
-	emit("mov ax,[esi]\n");
-	emit("add esi,byte 2\n");
-	emit("mov edx,[__areg+ebx*4]\n");
-	emit("push ebx\n");
+	emit("push xAX\n");
+	emit("mov ax,[xSI]\n");
+	emit("add xSI,byte 2\n");
+	emit("mov edx,[__areg+xBX*4]\n");
+	emit("push xBX\n");
 	emit("mov ebx,60\n");
 	emit("ln%d:\n",myline);
 	emit("shr eax,1\n");
 	emit("jnc short ln%d\n",myline+1);
-	emit("mov ecx,[__reg+ebx]\n");
+	emit("mov ecx,[__reg+xBX]\n");
 	emit("sub edx,byte %d\n",main_size);
 	emit("sub edi,byte %d\n",main_size*2);
 	emit("call writememory%s\n",sizename[main_size]);
 	emit("ln%d:\n",myline+1);
 	emit("sub ebx,byte 4\n");
 	emit("jns short ln%d\n",myline);
-	emit("pop ebx\n");
-	emit("pop eax\n");
-	emit("mov [__areg+ebx*4],edx\n");
+	emit("pop xBX\n");
+	emit("pop xAX\n");
+	emit("mov [__areg+xBX*4],edx\n");
 	ret_timing(8);
 }
 
 static void i_link(void){
 	usereg();
-	emit("mov ecx,[__areg+ebx*4]\n");
+	emit("mov ecx,[__areg+xBX*4]\n");
 	ea_store(4,adec,7);
 	emit("mov ecx,[__a7]\n");
-	emit("mov [__areg+ebx*4],ecx\n");
-	emit("movsx edx,word[esi]\n");
+	emit("mov [__areg+xBX*4],ecx\n");
+	emit("movsx edx,word[xSI]\n");
 	emit("add ecx,edx\n");
 	emit("mov [__a7],ecx\n");
-	emit("add esi,byte 2\n");
+	emit("add xSI,byte 2\n");
 	ret_timing(16);
 }
 
 static void i_unlk(void){
 	usereg();
-	emit("mov ecx,[__areg+ebx*4]\n");
+	emit("mov ecx,[__areg+xBX*4]\n");
 	emit("mov [__a7],ecx\n");
 	ea_load(4,ainc,7);
-	emit("mov [__areg+ebx*4],ecx\n");
+	emit("mov [__areg+xBX*4],ecx\n");
 	ret_timing(12);
 }
 
@@ -3764,21 +4239,21 @@ static void i_move_from_usp(void){
 	privilegecheck(); /* makes our job much easier... */
 	usereg();
 	emit("mov ecx,[__asp]\n");
-	emit("mov [__areg+ebx*4],ecx\n");
+	emit("mov [__areg+xBX*4],ecx\n");
 	ret_timing((cputype==68010)?6:4);
 }
 
 static void i_move_to_usp(void){
 	privilegecheck();
 	usereg();
-	emit("mov ecx,[__areg+ebx*4]\n");
+	emit("mov ecx,[__areg+xBX*4]\n");
 	emit("mov [__asp],ecx\n");
 	ret_timing((cputype==68010)?6:4);
 }
 
 static void i_trap(void){
 	emit("and ebx,byte 0Fh\n");
-	emit("lea edx,[80h+ebx*4]\n");
+	emit("lea edx,[80h+xBX*4]\n");
 	emit("call group_2_exception\n");
 	perform_cached_rebase();
 	ret_timing((cputype==68010)?38:34);
@@ -3799,8 +4274,8 @@ static void i_trapv(void){
 static void i_stop(void){
 	int myline=linenum;linenum++;
 	privilegecheck();
-	emit("mov cx,[esi]\n");
-	emit("add esi,2\n");
+	emit("mov cx,[xSI]\n");
+	emit("add xSI,2\n");
 	cx2sr();
 	emit("or byte[__interrupts],1\n");
 	/* Forfeit all remaining cycles */
@@ -3814,8 +4289,8 @@ static void i_stop(void){
 
 static void i_extbw(void){
 	usereg();
-	emit("movsx cx,byte[__dreg+ebx*4]\n");
-	emit("mov [__dreg+ebx*4],cx\n");
+	emit("movsx cx,byte[__dreg+xBX*4]\n");
+	emit("mov [__dreg+xBX*4],cx\n");
 	selftest(2);
 	flags_v0();
 	ret_timing(4);
@@ -3823,8 +4298,8 @@ static void i_extbw(void){
 
 static void i_extwl(void){
 	usereg();
-	emit("movsx ecx,word[__dreg+ebx*4]\n");
-	emit("mov [__dreg+ebx*4],ecx\n");
+	emit("movsx ecx,word[__dreg+xBX*4]\n");
+	emit("mov [__dreg+xBX*4],ecx\n");
 	selftest(4);
 	flags_v0();
 	ret_timing(4);
@@ -3832,9 +4307,9 @@ static void i_extwl(void){
 
 static void i_swap(void){
 	usereg();
-	emit("mov ecx,[__dreg+ebx*4]\n");
+	emit("mov ecx,[__dreg+xBX*4]\n");
 	emit("rol ecx,16\n");
-	emit("mov [__dreg+ebx*4],ecx\n");
+	emit("mov [__dreg+xBX*4],ecx\n");
 	selftest(4);
 	flags_v0();
 	ret_timing(4);
@@ -3847,7 +4322,7 @@ static void i_mul(void){
 	main_size=2;
 	main_ea_load();
 	emit("mov eax,ecx\n");
-	/* Finally!  Real MULS/MULU timing! */
+	/* Finally!	 Real MULS/MULU timing! */
 	if(cputype==68000){
 		emit("mov dl,0\n");
 		emit("mov bl,16\n");
@@ -3958,7 +4433,7 @@ static void i_neg(void){
 	cycles=4;
 	if(main_size==4)cycles=6;
 	if(main_eamode==dreg){
-		emit("neg %s[__dreg+ebx*4]\n",
+		emit("neg %s[__dreg+xBX*4]\n",
 			sizename[main_size]
 		);
 		flags();
@@ -3992,20 +4467,20 @@ static void i_negx(void){
 	cycles=4;
 	if(main_size==4)cycles=6;
 	if(main_eamode==dreg){
-		emit("mov cl,[__xflag]\n");
+		emit("mov cl,[__xflag RIP]\n");
 		emit("shr cl,1\n");
 		if(main_size==1)emit("mov cl,0\n");
 		else emit("mov ecx,0\n");
-		emit("sbb %s,[__dreg+ebx*4]\n",x86cx[main_size]);
+		emit("sbb %s,[__dreg+xBX*4]\n",x86cx[main_size]);
 		emit("mov edx,eax\n");
 		flags();c2x();
 		adjzero("dh");
-		emit("mov [__dreg+ebx*4],%s\n",x86cx[main_size]);
+		emit("mov [__dreg+xBX*4],%s\n",x86cx[main_size]);
 	}else{
 		cycles*=2;
 		main_ea_rmw_load();
-		emit("push ebx\n");
-		emit("mov bl,[__xflag]\n");
+		emit("push xBX\n");
+		emit("mov bl,[__xflag RIP]\n");
 		emit("shr bl,1\n");
 		if(main_size==1)emit("mov bl,0\n");
 		else emit("mov ebx,0\n");
@@ -4014,7 +4489,7 @@ static void i_negx(void){
 		emit("mov ebx,eax\n");
 		flags();c2x();
 		adjzero("bh");
-		emit("pop ebx\n");
+		emit("pop xBX\n");
 		main_ea_rmw_store();
 		cycles+=main_ea_cycles();
 	}
@@ -4038,14 +4513,14 @@ static void i_nbcd(void){
 	selective_usereg();
 	main_ea_rmw_load();
 	/* Get the X flag into carry */
-	emit("mov cl,[__xflag]\n");
+	emit("mov cl,[__xflag RIP]\n");
 	emit("shr cl,1\n");
 	/* Save the previous Z flag in CH */
 	emit("mov ch,ah\n");
 	/* Perform the BCD subtraction */
 	emit("mov al,0\n");
 	emit("sbb al,cl\n");
-	emit("das\n");
+	das();
 	/* Save result in CL */
 	emit("mov cl,al\n");
 	/* Set flags - V undefined */
@@ -4097,7 +4572,7 @@ static void i_not(void){
 	cycles=4;
 	if(main_size==4)cycles=6;
 	if(main_eamode==dreg){
-		emit("xor %s[__dreg+ebx*4],byte -1\n",
+		emit("xor %s[__dreg+xBX*4],byte -1\n",
 			sizename[main_size]
 		);
 		flags_v0();
@@ -4127,9 +4602,9 @@ static void i_not(void){
 static void i_exg(void){
 	usereg();
 	emit("mov ecx,[__reg+%d]\n",(main_reg*4)+main_dr);
-	emit("mov edx,[__reg+%d+ebx*4]\n",main_ir);
+	emit("mov edx,[__reg+%d+xBX*4]\n",main_ir);
 	emit("mov [__reg+%d],edx\n",(main_reg*4)+main_dr);
-	emit("mov [__reg+%d+ebx*4],ecx\n",main_ir);
+	emit("mov [__reg+%d+xBX*4],ecx\n",main_ir);
 	/* No loop mode */
 	ret_timing(6);
 }
@@ -4156,20 +4631,20 @@ static void i_cmpm(void){
 	ret_timing((main_size==4)?20:12);
 }
 
-static void opx_dreg(char*op,char*adjust){
+static void opx_dreg(char*op,void(*adjust)()){
 	int cycles;
 	usereg();
 	emit("mov ch,ah\n");/* Save old Z flag in CH */
-	emit("mov cl,[__xflag]\n");
+	emit("mov cl,[__xflag RIP]\n");
 	emit("shr cl,1\n");/* X -> x86 carry */
 	emit("mov eax,[__dreg+%d]\n",main_reg*4);
-	emit("%s %s,[__dreg+ebx*4]\n",op,x86ax[main_size]);
-	if(adjust[0]){
-		emit("%s\n",adjust);
+	emit("%s %s,[__dreg+xBX*4]\n",op,x86ax[main_size]);
+	if(adjust){
+		adjust();
 	}
 	emit("mov [__dreg+%d],%s\n",main_reg*4,x86ax[main_size]);
 	emit("lahf\n");
-	if(adjust[0]){
+	if(adjust){
 		emit("mov al,0\n");
 	}else{
 		emit("seto al\n");
@@ -4178,7 +4653,7 @@ static void opx_dreg(char*op,char*adjust){
 	adjzero("ch");
 	if(main_size<=2){
 		cycles=4;
-		if(adjust[0])cycles=6;
+		if(adjust)cycles=6;
 	}else{
 		cycles=8;
 		if(cputype==68010)cycles=6;
@@ -4187,22 +4662,22 @@ static void opx_dreg(char*op,char*adjust){
 	ret_timing(cycles);
 }
 
-static void opx_adec(char*op,char*adjust){
+static void opx_adec(char*op,void(*adjust)()){
 	int cycles;
 	usereg();
 	ea_load(main_size,adec,-1);/* Keep this in order */
 	emit("mov ebx,ecx\n");
 	ea_rmw_load(main_size,adec,main_reg);
 	emit("xchg ecx,eax\n");/* flags -> ECX, dest -> EAX */
-	emit("mov cl,[__xflag]\n");
+	emit("mov cl,[__xflag RIP]\n");
 	emit("shr cl,1\n");/* X -> x86 carry */
 	emit("%s %s,%s\n",op,x86ax[main_size],x86bx[main_size]);
-	if(adjust[0]){
-		emit("%s\n",adjust);
+	if(adjust){
+		adjust();
 	}
 	emit("mov ebx,eax\n");
 	emit("lahf\n");
-	if(adjust[0]){
+	if(adjust){
 		emit("mov al,0\n");
 	}else{
 		emit("seto al\n");
@@ -4219,7 +4694,7 @@ static void opx_adec(char*op,char*adjust){
 	}
 	/* Calculate loop mode timings */
 	if(cputype==68010){
-		if(adjust[0]){
+		if(adjust){
 			loop_c_cycles = 6;
 			loop_t_cycles = 12;
 			loop_x_cycles = 10;
@@ -4238,21 +4713,21 @@ static void opx_adec(char*op,char*adjust){
 	ret_timing(cycles);
 }
 
-static void i_addx_dreg(void){opx_dreg("adc","");}
-static void i_addx_adec(void){opx_adec("adc","");}
-static void i_subx_dreg(void){opx_dreg("sbb","");}
-static void i_subx_adec(void){opx_adec("sbb","");}
-static void i_abcd_dreg(void){main_size=1;opx_dreg("adc","daa");}
-static void i_abcd_adec(void){main_size=1;opx_adec("adc","daa");}
-static void i_sbcd_dreg(void){main_size=1;opx_dreg("sbb","das");}
-static void i_sbcd_adec(void){main_size=1;opx_adec("sbb","das");}
+static void i_addx_dreg(void){opx_dreg("adc",NULL);}
+static void i_addx_adec(void){opx_adec("adc",NULL);}
+static void i_subx_dreg(void){opx_dreg("sbb",NULL);}
+static void i_subx_adec(void){opx_adec("sbb",NULL);}
+static void i_abcd_dreg(void){main_size=1;opx_dreg("adc",daa);}
+static void i_abcd_adec(void){main_size=1;opx_adec("adc",daa);}
+static void i_sbcd_dreg(void){main_size=1;opx_dreg("sbb",das);}
+static void i_sbcd_adec(void){main_size=1;opx_adec("sbb",das);}
 
 static void i_movep_mem2reg(void){
 	int cycles;
 	usereg();
-	emit("movsx edx,word[esi]\n");
-	emit("add esi,byte 2\n");
-	emit("add edx,[__areg+ebx*4]\n");
+	emit("movsx edx,word[xSI]\n");
+	emit("add xSI,byte 2\n");
+	emit("add edx,[__areg+xBX*4]\n");
 	emit("call readmemorybyte\n");
 	emit("mov bh,cl\n");
 	emit("add edx,byte 2\n");
@@ -4280,9 +4755,9 @@ static void i_movep_mem2reg(void){
 static void i_movep_reg2mem(void){
 	int cycles;
 	usereg();
-	emit("movsx edx,word[esi]\n");
-	emit("add esi,byte 2\n");
-	emit("add edx,[__areg+ebx*4]\n");
+	emit("movsx edx,word[xSI]\n");
+	emit("add xSI,byte 2\n");
+	emit("add edx,[__areg+xBX*4]\n");
 	emit("mov ebx,[__dreg+%d]\n",main_reg*4);
 	if(main_size==4)emit("rol ebx,16\n");
 	emit("mov cl,bh\n");
@@ -4339,7 +4814,7 @@ static void i_chk(void){
 static int created_illegal=0;
 static void i_illegal(void){
 	if(!created_illegal){emit("r_illegal:\n");created_illegal=1;}
-	emit("sub esi,byte 2\n");
+	emit("sub xSI,byte 2\n");
 	emit("mov edx,10h\n");
 	emit("call group_1_exception\n");
 	perform_cached_rebase();
@@ -4350,11 +4825,11 @@ static void i_illegal(void){
 static void i_bkpt(void){
 	int myline=linenum;
 	linenum++;
-	emit("mov ecx,[__bkpthandler]\n");
-	emit("or ecx,ecx\n");
+	emit("mov xCX,[__bkpthandler]\n");
+	emit("or xCX,xCX\n");
 	emit("jz ln%d\n",myline);
 	airlock_exit();
-	emit("call ecx\n");
+	emit("call xCX\n");
 	airlock_enter();
 	emit("ln%d:\n",myline);
 	emit("mov edx,10h\n");
@@ -4364,7 +4839,7 @@ static void i_bkpt(void){
 }
 
 static void i_aline(void){
-	emit("sub esi,byte 2\n");
+	emit("sub xSI,byte 2\n");
 	emit("mov edx,28h\n");
 	emit("call group_1_exception\n");
 	perform_cached_rebase();
@@ -4373,7 +4848,7 @@ static void i_aline(void){
 }
 
 static void i_fline(void){
-	emit("sub esi,byte 2\n");
+	emit("sub xSI,byte 2\n");
 	emit("mov edx,2Ch\n");
 	emit("call group_1_exception\n");
 	perform_cached_rebase();
@@ -4383,11 +4858,11 @@ static void i_fline(void){
 
 static void i_reset(void){
 	privilegecheck();
-	emit("mov ecx,[__resethandler]\n");
-	emit("or ecx,ecx\n");
+	emit("mov xCX,[__resethandler]\n");
+	emit("or xCX,xCX\n");
 	emit("jz near invalidins\n");
 	airlock_exit();
-	emit("call ecx\n");
+	emit("call xCX\n");
 	airlock_enter();
 	ret_timing((cputype==68010)?130:132);
 }
@@ -4395,7 +4870,7 @@ static void i_reset(void){
 static void i_movec_c_to_r(void){
 	int myline=linenum;linenum++;
 	privilegecheck();
-	emit("mov bx,word[esi]\n");
+	emit("movzx ebx,word[xSI]\n");
 	emit("mov edx,ebx\n");
 	emit("shr ebx,12\n");
 
@@ -4428,18 +4903,18 @@ static void i_movec_c_to_r(void){
 	emit("jmp r_illegal\n");
 
 	emit("ln%d:\n",myline);
-	emit("add esi,byte 2\n");
-	emit("mov dword[__reg+ebx*4],ecx\n");
+	emit("add xSI,byte 2\n");
+	emit("mov dword[__reg+xBX*4],ecx\n");
 	ret_timing(12);
 }
 
 static void i_movec_r_to_c(void){
 	int myline=linenum;linenum++;
 	privilegecheck();
-	emit("mov bx,word[esi]\n");
+	emit("movzx xBX,word[xSI]\n");
 	emit("mov edx,ebx\n");
 	emit("shr ebx,12\n");
-	emit("mov ecx,dword[__reg+ebx*4]\n");
+	emit("mov ecx,dword[__reg+xBX*4]\n");
 
 	emit("and edx,0FFFh\n");
 	emit("jnz short ln%d\n",linenum);
@@ -4470,7 +4945,7 @@ static void i_movec_r_to_c(void){
 	emit("jmp r_illegal\n");
 
 	emit("ln%d:\n",myline);
-	emit("add esi,byte 2\n");
+	emit("add xSI,byte 2\n");
 	ret_timing(10);
 }
 
@@ -4551,9 +5026,9 @@ static void i_moves(void){
 ** DECODE ROUTINES
 ****************************************************************************/
 
-static int  rproc [0x10000];
+static int	rproc [0x10000];
 static byte unique[0x10000];
-static int  cease_decode;
+static int	cease_decode;
 
 static int test(int n, int m, int op) {
 	int t;
@@ -4619,9 +5094,9 @@ static void idef(
 			}
 			loop_x_cycles -= loop_c_cycles;
 			loopinfo[n] =
-				(((loop_c_cycles     ) & 0x0E)  |
+				(((loop_c_cycles	 ) & 0x0E)	|
 				 ((loop_t_cycles << 3) & 0x70)) |
-				(((loop_x_cycles << 6) & 0x80)  |
+				(((loop_x_cycles << 6) & 0x80)	|
 				 ((loop_x_cycles >> 2) & 0x01));
 		}
 	}
@@ -4647,7 +5122,7 @@ static void eadef_all(
 }
 
 /* Batch idef for all addressing modes, excluding Address Register Direct
-**  mode when the operand size is 1 */
+**	mode when the operand size is 1 */
 static void eadef_all_nobyteaddress(
 	int n, int m, int op, void(*proc)(void)
 ) {
@@ -4687,7 +5162,7 @@ static void eadef_data(
 }
 
 /* Batch idef for all alterable addressing modes, excluding Address Register
-**  Direct mode when the operand size is 1 */
+**	Direct mode when the operand size is 1 */
 static void eadef_alterable_nobyteaddress(
 	int n, int m, int op, void(*proc)(void)
 ) {
@@ -4876,7 +5351,7 @@ static void decode4(int n) {
 		idef(n, 0xFFFF, 0x4E7B, i_movec_r_to_c);
 	}
 	main_dr=0;for(sizedef=0;sizedef<2;sizedef++){main_size=1<<(sizedef+1);eadef_control_alterable(n,0xFFC0,0x4880|(main_dr<<10)|(sizedef<<6),i_movem_control);}
-	main_dr=1;for(sizedef=0;sizedef<2;sizedef++){main_size=1<<(sizedef+1);eadef_control          (n,0xFFC0,0x4880|(main_dr<<10)|(sizedef<<6),i_movem_control);}
+	main_dr=1;for(sizedef=0;sizedef<2;sizedef++){main_size=1<<(sizedef+1);eadef_control			 (n,0xFFC0,0x4880|(main_dr<<10)|(sizedef<<6),i_movem_control);}
 	for(sizedef = 0; sizedef < 2; sizedef++) {
 		main_size = 1 << (sizedef + 1);
 		idef(n, 0xFFF8, 0x4C98 | (sizedef << 6), i_movem_postinc);
@@ -4951,7 +5426,7 @@ static void decode7(int n){
 
 static void decode8(int n){
 	cease_decode=0;
-	for(sizedef=0;sizedef<3;sizedef++){main_size=1<<sizedef;for(main_reg=0;main_reg<8;main_reg++){eadef_data             (n,0xFFC0,0x8000|(main_reg<<9)|(sizedef<<6),i_or_dn );}}
+	for(sizedef=0;sizedef<3;sizedef++){main_size=1<<sizedef;for(main_reg=0;main_reg<8;main_reg++){eadef_data			 (n,0xFFC0,0x8000|(main_reg<<9)|(sizedef<<6),i_or_dn );}}
 	for(sizedef=0;sizedef<3;sizedef++){main_size=1<<sizedef;for(main_reg=0;main_reg<8;main_reg++){eadef_memory_alterable (n,0xFFC0,0x8100|(main_reg<<9)|(sizedef<<6),i_or_ea );}}
 	for(main_cc=0;main_cc<2;main_cc++)for(main_reg=0;main_reg<8;main_reg++)eadef_data(n,0xFFC0,0x80C0|(main_reg<<9)|(main_cc<<8),i_div);
 	main_size=1;
@@ -4977,7 +5452,7 @@ static void decodeA(int n){
 static void decodeB(int n){
 	cease_decode=0;
 	for(sizedef=0;sizedef<3;sizedef++){main_size=1<<sizedef;for(main_reg=0;main_reg<8;main_reg++){eadef_all_nobyteaddress(n,0xFFC0,0xB000|(main_reg<<9)|(sizedef<<6),i_cmp_dn);}}
-	for(sizedef=0;sizedef<3;sizedef++){main_size=1<<sizedef;for(main_reg=0;main_reg<8;main_reg++){eadef_data_alterable   (n,0xFFC0,0xB100|(main_reg<<9)|(sizedef<<6),i_eor_ea);}}
+	for(sizedef=0;sizedef<3;sizedef++){main_size=1<<sizedef;for(main_reg=0;main_reg<8;main_reg++){eadef_data_alterable	 (n,0xFFC0,0xB100|(main_reg<<9)|(sizedef<<6),i_eor_ea);}}
 	main_size=2;for(main_reg=0;main_reg<8;main_reg++)eadef_all(n,0xFFC0,0xB0C0|(main_reg<<9),i_cmpa);
 	main_size=4;for(main_reg=0;main_reg<8;main_reg++)eadef_all(n,0xFFC0,0xB1C0|(main_reg<<9),i_cmpa);
 	for(sizedef=0;sizedef<3;sizedef++){main_size=1<<sizedef;for(main_reg=0;main_reg<8;main_reg++)idef(n,0xFFF8,0xB108|(sizedef<<6)|(main_reg<<9),i_cmpm);}
@@ -4985,7 +5460,7 @@ static void decodeB(int n){
 
 static void decodeC(int n){
 	cease_decode=0;
-	for(sizedef=0;sizedef<3;sizedef++){main_size=1<<sizedef;for(main_reg=0;main_reg<8;main_reg++){eadef_data             (n,0xFFC0,0xC000|(main_reg<<9)|(sizedef<<6),i_and_dn);}}
+	for(sizedef=0;sizedef<3;sizedef++){main_size=1<<sizedef;for(main_reg=0;main_reg<8;main_reg++){eadef_data			 (n,0xFFC0,0xC000|(main_reg<<9)|(sizedef<<6),i_and_dn);}}
 	for(sizedef=0;sizedef<3;sizedef++){main_size=1<<sizedef;for(main_reg=0;main_reg<8;main_reg++){eadef_memory_alterable (n,0xFFC0,0xC100|(main_reg<<9)|(sizedef<<6),i_and_ea);}}
 	for(main_cc=0;main_cc<2;main_cc++)for(main_reg=0;main_reg<8;main_reg++)eadef_data(n,0xFFC0,0xC0C0|(main_reg<<9)|(main_cc<<8),i_mul);
 	main_dr=0 ;main_ir=0 ;for(main_reg=0;main_reg<8;main_reg++)idef(n,0xFFF8,0xC140|(main_reg<<9),i_exg);
@@ -5075,11 +5550,17 @@ int main(int argc, char **argv) {
 		char *a = argv[i];
 		if(*a == '-') {
 			a++;
-			       if(!strcmp("regcall"    , a)) { use_stack = 0;
-			} else if(!strcmp("stackcall"  , a)) { use_stack = 1;
-			} else if(!strcmp("nohog"      , a)) { hog = 0;
-			} else if(!strcmp("hog"        , a)) { hog = 1;
-			} else if(!strcmp("addressbits", a)) {
+				   if(!strcmp("regcall"		, a)) { use_stack = 0;
+			} else if(!strcmp("stackcall"	, a)) { use_stack = 1;
+			} else if(!strcmp("stackalign"	, a)) { stackalign = 1;
+			} else if(!strcmp("nostackalign", a)) { stackalign = 0;
+			} else if(!strcmp("nohog"		, a)) { hog = 0;
+			} else if(!strcmp("hog"			, a)) { hog = 1;
+			} else if(!strcmp("x86"			, a)) { x64 = 0;
+			} else if(!strcmp("x64"			, a)) { x64 = 1;
+			} else if(!strcmp("amd64"		, a)) { win64 = 0;
+			} else if(!strcmp("win64"		, a)) { win64 = 1;
+			} else if(!strcmp("addressbits" , a)) {
 				int n;
 				char *s = getparameter(&i, argc, argv);
 				if(!s) return 1;
@@ -5092,7 +5573,7 @@ int main(int argc, char **argv) {
 					return 1;
 				}
 				addressbits = n;
-			} else if(!strcmp("cputype"    , a)) {
+			} else if(!strcmp("cputype"	   , a)) {
 				int n;
 				char *s = getparameter(&i, argc, argv);
 				if(!s) return 1;
@@ -5110,7 +5591,7 @@ int main(int argc, char **argv) {
 					);
 					return 1;
 				}
-			} else if(!strcmp("name"       , a)) {
+			} else if(!strcmp("name"	   , a)) {
 				sourcename = getparameter(&i, argc, argv);
 				if(!sourcename) return 1;
 			} else {
@@ -5141,15 +5622,36 @@ int main(int argc, char **argv) {
 
 	/* Set default options where applicable */
 	if(use_stack   < 0) use_stack = 1;
-	if(hog         < 0) hog       = 0;
-	if(cputype     < 0) cputype   = 68000;
+	if(hog		   < 0) hog		  = 0;
+	if(x64		   < 0) x64		  = 0;
+	if(cputype	   < 0) cputype	  = 68000;
 	if(addressbits < 0) {
 		if(cputype <= 68010) addressbits = 24;
-		else                 addressbits = 32;
+		else				 addressbits = 32;
 	}
 	if(!sourcename) {
 		sprintf(default_sourcename, "s%d", cputype);
 		sourcename = default_sourcename;
+	}
+	if(stackalign < 0 && x64) stackalign = 1;
+	else if(stackalign < 0)	  stackalign = 0;
+
+	if(x64 && win64 == -1) {
+		fprintf(stderr, "Specifying -x64 requires either -amd64 or -win64 calling convention\n");
+		fprintf(stderr, "see STARDOC.TXT for details\n");
+		return 1;
+	}
+
+	if(x64 && !use_stack) {
+		fprintf(stderr, "X64 architecture only supports stack calling convention\n");
+		fprintf(stderr, "see STARDOC.TXT for details\n");
+		return 1;
+	}
+	
+	if(x64 && stackalign == 0) {
+		fprintf(stderr, "X64 architecture does not support -nostackalign\n");
+		fprintf(stderr, "see STARDOC.TXT for details\n");
+		return 1;
 	}
 
 	/* Prepare to generate the code file */
@@ -5165,7 +5667,7 @@ int main(int argc, char **argv) {
 	fprintf(stderr, "Generating \"%s\" with the following options:\n",
 		codefilename
 	);
-	optiondump(stderr, " *  ");
+	optiondump(stderr, " *	");
 	prefixes();
 	for(i = 0; i < 0x10000; i++) rproc[i] = -1;
 	/* Clear loop timings for 68010 */
@@ -5192,12 +5694,12 @@ int main(int argc, char **argv) {
 	*/
 	fprintf(stderr, "Building table: ");
 	emit("section .bss\n");
-	emit("bits 32\n");
-	align(4);
-	emit("__jmptbl resb 262144\n");
+	emit("bits %d\n", x64 ? 64 : 32);
+	align(x64 ? 8 : 4);
+	emit("__jmptbl resb 65536 * PTRSIZE\n");
 	if(cputype == 68010) emit("__looptbl resb 65536\n");
 	emit("section .data\n");
-	emit("bits 32\n");
+	emit("bits %d\n", x64 ? 64 : 32);
 	align(4);
 	emit("__jmptblcomp:\n");
 	last = -2;

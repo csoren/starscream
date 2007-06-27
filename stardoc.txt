@@ -1,7 +1,7 @@
 -----------------------------------------------------------------------------
-Starscream 680x0 emulation library                              version 0.26c
+Starscream 680x0 emulation library                              version 0.27a
 Copyright 1997, 1998, 1999 Neill Corlett
-Modified by St�phane Dallongeville
+Modified by Stéphane Dallongeville and Carsten Sørensen
 -----------------------------------------------------------------------------
 
 "Pathetic flesh creatures... can't you see we're INVINCIBLE?  Come,
@@ -9,8 +9,8 @@ Decepticons, follow me to victory!"
 
 
 How to contact Neill Corlett:
-email: neill@neillcorlett.com
-www:   www.neillcorlett.com
+email: corlett@elwha.nrrc.ncsu.edu
+www:   http://www4.ncsu.edu/~nscorlet/
 
 
 Contents
@@ -69,17 +69,27 @@ documentation is included.
 No money, goods, or services may be charged or solicited for Starscream, or
 any emulator or other program which includes Starscream, in whole or in part.
 Using Starscream in a shareware or commercial application is forbidden.
-Contact Neill Corlett if you'd like to license Starscream for commercial use.
+Contact Neill Corlett (corlett@elwha.nrrc.ncsu.edu) if you'd like to license
+Starscream for commercial use.
 
 Any program which uses Starscream must include the following credit text, in
 its documentation or in the program itself:
 
-"Starscream 680x0 emulation library by Neill Corlett"
+"Starscream 680x0 emulation library by Neill Corlett
+ (corlett@elwha.nrrc.ncsu.edu)"
 
 
 -----------------------------------------------------------------------------
 1.  What's New
 -----------------------------------------------------------------------------
+
+Version 0.27a:
+*  x64/EM64T support added.
+*  -stackalign option added.
+*  STARSCREAM_PROGRAMREGION offset member type changed from unsigned to
+   void * to accommodate x64.
+*  Exported symbols include versions without _.
+*  Added extern "C" to prototypes in starcpu.h when compiled using C++.
 
 Version 0.26c:
 *  Shift bits instructions fixed.
@@ -136,6 +146,9 @@ Ask if interested.
    platforms.  It's available from Programmer's Heaven:
    http://www.programmersheaven.com/
 
+   For x64 you will need YASM, available from:
+   http://www.tortall.net/projects/yasm/
+
 *  Basic knowledge about the 680x0.  You don't (theoretically) need to know
    any 680x0 assembly, but it helps.  A lot.
 
@@ -163,6 +176,19 @@ Step 2
 
       -regcall          Use register calling conventions.
       -stackcall        Use stack-based calling conventions (default).
+
+      -x64              Generates code for x64.
+      -x86              Generates code for x86 (default).
+
+      -amd64            Uses AMD64 ABI calling conventions when generating
+                        x64 code (Linux, BSD, Mac OS X).
+      -win64            Uses Win64 ABI calling conventions when generating
+                        x64 code.
+
+      -stackalign       16 byte aligns the stack when calling user-defíned
+                        callbacks. Mac OS X (x86) and all x64 architectures
+                        need this.
+      -nostackalign     No stack alignment (default).
 
       -hog              Enable Hog mode.  This inlines the fetch-decode-
                         execute loop, resulting in a decent speed increase,
