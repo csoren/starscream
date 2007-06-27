@@ -83,6 +83,10 @@ its documentation or in the program itself:
 1.  What's New
 -----------------------------------------------------------------------------
 
+Version 0.27a:
+*  Version 0.27 was based on 0.26c, changes to 0.26d now incorporated (see
+   below).
+
 Version 0.27:
 *  x64/EM64T support added.
 *  -stackalign option added.
@@ -90,6 +94,10 @@ Version 0.27:
    void * to accommodate x64.
 *  Exported symbols include versions without _.
 *  Added extern "C" to prototypes in starcpu.h when compiled using C++.
+
+Version 0.26d:
+*  CHK generation fixed.
+*  IDBcc generation fixed (IDBtr added).
 
 Version 0.26c:
 *  Shift bits instructions fixed.

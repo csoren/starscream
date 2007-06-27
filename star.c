@@ -3512,41 +3512,47 @@ static void flick_reg(char*op,int needxf,int affectx,int asl,int rotate){
 	}else{
 		if(rotate){
 			emit("mov edx,[__dreg+xBX*4]\n");
+
+/******** Stef Fix (Gens) *********/
+
+// old code
+
+/*
+			if(needxf){
+				emit("mov al,[__xflag]\n");
+			}else{
+				emit("mov al,0\n");
+			}
+			emit("%s%c %s,%s\n",
+				op,direction[main_dr],x86dx[main_size],tmps
+			);
+*/
+
+// new code
+
 			if(needxf){
 				emit("mov al,[__xflag RIP]\n");
+				emit("shr al,1\n");
 			}else{
 				emit("mov al,0\n");
 			}
 
-/******** Stef Fix (Gens) *********/
+			switch(tmps[0])
+			{
+				case 'c':/* register shift count */
+					emit("cmp cl, 32\n");
+					emit("jb short ln%d\n",linenum);
+					emit("%s%c %s, 16\n", op,direction[main_dr],x86dx[main_size]);
+					emit("sub cl, 31\n");
+					emit("%s%c %s, 15\n", op,direction[main_dr],x86dx[main_size]);
+					emit("ln%d:\n",linenum); linenum++;
+					emit("%s%c %s,%s\n", op,direction[main_dr],x86dx[main_size],tmps);
+					break;
 
-	switch(tmps[0])
-	{
-		case 'c':/* register shift count */
-			emit("cmp cl, 32\n");
-			emit("jb short ln%d\n",linenum);
-			emit("sub cl, 31\n");
-			if(needxf){
-				emit("shr al, 1\n");
+				default:/* immediate shift count >1 */
+					emit("%s%c %s,%s\n", op,direction[main_dr],x86dx[main_size],tmps);
+					break;
 			}
-			emit("%s%c %s, 31\n", op,direction[main_dr],x86dx[main_size]);
-			emit("%s%c %s,%s\n", op,direction[main_dr],x86dx[main_size],tmps);
-			emit("jmp short ln%d\n",linenum + 1);
-			emit("ln%d:\n",linenum); linenum++;
-			if(needxf){
-				emit("shr al, 1\n");
-			}
-			emit("%s%c %s,%s\n", op,direction[main_dr],x86dx[main_size],tmps);
-			emit("ln%d:\n",linenum); linenum++;
-			break;
-
-		default:/* immediate shift count >1 */
-			if(needxf){
-				emit("shr al,1\n");
-			}
-			emit("%s%c %s,%s\n", op,direction[main_dr],x86dx[main_size],tmps);
-			break;
-	}
 
 /********	  End Fix	  *********/
 
@@ -3789,6 +3795,17 @@ static void i_dbra(void){
 		ret_timing(14);
 	}
 }
+
+/******** Stef Fix (Gens) *********/
+
+// code added
+
+static void i_dbtr(void){
+	emit("add xSI,byte 2\n");
+	ret_timing(8);
+}
+
+/********     End Fix     *********/
 
 static void i_dbcc(void){
 	getcondition(main_cc);
@@ -5331,7 +5348,19 @@ static void decode4(int n) {
 	eadef_control(n, 0xFFC0, 0x4EC0, i_jmp);
 	eadef_control(n, 0xFFC0, 0x4E80, i_jsr);
 	for(main_reg=0;main_reg<8;main_reg++)eadef_control(n,0xFFC0,0x41C0|(main_reg<<9),i_lea);
-	main_size=2;for(main_reg=0;main_reg<8;main_reg++)eadef_data(n,0xFFC0,0x4100|(main_reg<<9),i_chk);
+
+/******** Stef Fix (Gens) *********/
+
+// old code
+
+//	main_size=2;for(main_reg=0;main_reg<8;main_reg++)eadef_data(n,0xFFC0,0x4100|(main_reg<<9),i_chk);
+
+// new code
+
+	main_size=2;for(main_reg=0;main_reg<8;main_reg++)eadef_data(n,0xFFC0,0x4180|(main_reg<<9),i_chk);
+
+/********     End Fix     *********/
+
 	eadef_control(n,0xFFC0,0x4840,i_pea);
 	for(sizedef = 0; sizedef < 3; sizedef++) {
 		main_size = 1 << sizedef;
@@ -5397,7 +5426,17 @@ static void decode5(int n) {
 	for(main_cc = 0x2; main_cc <= 0xF; main_cc++) {
 		idef(n, 0xFFF8, 0x50C8 | (main_cc << 8), i_dbcc);
 	}
+
+	/******** Stef Fix (Gens) *********/
+
+	// code added
+
+		idef(n, 0xFFF8, 0x50C8, i_dbtr);
+
+	/********     End Fix     *********/
+
 	idef(n, 0xFFF8, 0x51C8, i_dbra);
+
 	main_size = 1;
 	for(main_cc = 0x0; main_cc <= 0xF; main_cc++) {
 		eadef_data_alterable(n, 0xFFC0, 0x50C0 | (main_cc << 8),
