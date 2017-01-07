@@ -111,10 +111,11 @@ int main(int argc, char *argv[])
 	
 	struct STARSCREAM_PROGRAMREGION fetch[] =
 	{
-		{ 0x00000, 0x0FFFF, (unsigned long)mem1 - 0 },
-		{ 0x10000, 0x1FFFF, (unsigned long)mem2 - 65536 },
-		{      -1,      -1, (unsigned long)NULL }
+		{ 0x00000, 0x0FFFF, mem1 - 0 },
+		{ 0x10000, 0x1FFFF, mem2 - 65536 / sizeof(short)},
+		{      -1,      -1, NULL }
 	};
+
 	struct STARSCREAM_DATAREGION    readbyte[] =
 	{
 		{ 0x00000,   0x0FFFF, NULL, mem1 },
