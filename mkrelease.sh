@@ -2,7 +2,7 @@
 VERSION="0.27b"
 FILES="cpudebug.c cpudebug.h star.c starcpu.h stardoc.txt"
 
-gnutar cvjf starscream-$VERSION.tar.bz2 $FILES
+tar -cvjf starscream-$VERSION.tar.bz2 $FILES
 
 mkdir dos
 cp $FILES dos
