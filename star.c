@@ -815,16 +815,12 @@ void align_stack(int bytes, char *reg[]) {
 		
 /* restore stack after alignment */
 void restore_stack(int bytes, char *reg[]){
-	if(x64) {
-		if(stackalign) {
+	if(stackalign) {
+		if(x64) {
 			emit("movzx r8,byte [rsp]\n");
 			emit("add rsp,byte 0x10\n");
 			emit("add rsp,r8\n");
-		}
-	} else {
-		if(stackalign == 0)
-			emit("add esp, byte %d\n", bytes);
-		else {
+		} else {
 			int offset = 0;
 			if(use_stack) {
 				offset = bytes;
