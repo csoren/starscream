@@ -1,7 +1,8 @@
 -----------------------------------------------------------------------------
-Starscream 680x0 emulation library                              version 0.27a
+Starscream 680x0 emulation library                              version 0.27b
 Copyright 1997, 1998, 1999 Neill Corlett
-Modified by Stéphane Dallongeville and Carsten Sørensen
+Modified by Stéphane Dallongeville and Carsten Elton Sørensen
+Starscream project: https://bitbucket.org/csoren/starscream
 -----------------------------------------------------------------------------
 
 "Pathetic flesh creatures... can't you see we're INVINCIBLE?  Come,
@@ -83,6 +84,9 @@ its documentation or in the program itself:
 1.  What's New
 -----------------------------------------------------------------------------
 
+Version 0.27b:
+*  Fixed crash in register calling convention on x86.
+
 Version 0.27a:
 *  Version 0.27 was based on 0.26c, changes to 0.26d now incorporated (see
    below).
@@ -151,8 +155,7 @@ Ask if interested.
 
 *  Netwide Assembler (NASM) version 0.95 or higher.  NASM is freeware, with
    publicly available source code, and available on a multitude of x86-based
-   platforms.  It's available from Programmer's Heaven:
-   http://www.programmersheaven.com/
+   platforms.  It's available from http://www.nasm.us/
 
    For x64 you will need YASM, available from:
    http://www.tortall.net/projects/yasm/
@@ -162,7 +165,7 @@ Ask if interested.
 
    You can get a copy of the M68000 Family Programmer's Reference Manual (in
    Adobe Acrobat .PDF format) from this web page:
-   http://www.mot.com/SPS/HPESD/prod/0X0/frames/68K.html
+   http://www.nxp.com/assets/documents/data/en/reference-manuals/M68000PRM.pdf
 
 
 2.2.  How to Compile
